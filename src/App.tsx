@@ -3673,7 +3673,7 @@ export default function App() {
             <circle
               cx="48"
               cy="48"
-              r="43"
+              r="45"
               fill="none"
               stroke="#E2E8F0"
               strokeWidth="3"
@@ -3681,26 +3681,26 @@ export default function App() {
             <circle
               cx="48"
               cy="48"
-              r="43"
+              r="45"
               fill="none"
               stroke="#0B4F9C"
               strokeWidth="3.5"
               strokeLinecap="round"
-              strokeDasharray="68 202"
+              strokeDasharray="72 212"
             />
           </svg>
 
-          {/* Compact circular center badge with company logo */}
-          <div className="relative w-15 h-15 rounded-full bg-white flex items-center justify-center overflow-hidden p-2">
+          {/* Circular center logo matched snugly to the inner ring */}
+          <div className="relative w-[84px] h-[84px] rounded-full bg-white flex items-center justify-center overflow-hidden">
             {config.customLogo ? (
               <img
                 src={config.customLogo}
                 alt="Unity Earning"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
             ) : (
-              <span className="font-extrabold text-xl tracking-tight text-[#0B4F9C] font-mono">
+              <span className="font-extrabold text-2xl tracking-tight text-[#0B4F9C] font-mono">
                 UE
               </span>
             )}

@@ -35,9 +35,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenMenu,
 }) => {
   return (
-    <header className="sticky top-0 z-[200] bg-gradient-to-r from-white via-[#F8FBFF] to-[#EEF5FF] backdrop-blur-md border-b border-[#D6E6FF] px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 transition-colors">
+    <header className="sticky top-0 z-[200] bg-gradient-to-r from-white via-[#F8FBFF] to-[#EEF5FF] dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 backdrop-blur-md border-b border-[#D6E6FF] dark:border-slate-800 px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 transition-colors">
       {/* Left: Brand Logo & Title */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#1D6CE0] to-[#0B4F9C] text-white flex items-center justify-center font-extrabold text-sm sm:text-base shrink-0 overflow-hidden shadow-[0_2px_8px_rgba(11,79,156,0.25)]">
           {customLogo ? (
             <img
@@ -51,20 +51,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           )}
         </div>
 
-        <span className="h-7 w-px bg-[#E2E8F0] dark:bg-slate-700 shrink-0" aria-hidden="true" />
-
-        <div className="flex flex-col min-w-0">
-          <div className="font-extrabold text-base sm:text-lg leading-tight text-[#0F172A] dark:text-white truncate tracking-tight">
+        <div className="flex flex-col min-w-0 leading-none">
+          <div className="font-extrabold text-[15px] sm:text-lg leading-tight text-[#0F172A] dark:text-white whitespace-nowrap truncate tracking-tight">
             Unity <span className="text-[#0B4F9C] dark:text-blue-400">Earning</span>
           </div>
-          <div className="text-[11px] text-[#64748B] dark:text-slate-400 font-medium truncate">
+          <div className="text-[10.5px] sm:text-[11px] text-[#64748B] dark:text-slate-400 font-medium truncate mt-0.5">
             Performance Portal
           </div>
         </div>
       </div>
 
       {/* Right: Actions */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Dark/White mode toggle icon to the left of the timer */}
         {onToggleDarkMode && (
           <button
