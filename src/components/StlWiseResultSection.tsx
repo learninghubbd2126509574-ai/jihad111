@@ -240,24 +240,35 @@ export default function StlWiseResultSection({
     setExpandedStlId(prev => prev === id ? null : id);
   };
 
-  const getPerformanceTier = (convert: number, rankIndex: number) => {
-    if (convert >= 15 || (convert > 0 && rankIndex === 0)) {
+  const getPerformanceTier = (convert: number, displayPercent: number, hasTarget: boolean) => {
+    if (!hasTarget && convert <= 0) {
+      return {
+        label: 'Zero',
+        textClass: 'text-[#B45309]',
+        barClass: 'bg-[#D97706]'
+      };
+    }
+
+    if (displayPercent >= 75) {
       return {
         label: 'High',
         textClass: 'text-[#047857]',
         barClass: 'bg-[#047857]'
       };
-    } else if (convert > 0) {
+    }
+
+    if (displayPercent >= 40) {
       return {
-        label: 'Moderate',
+        label: 'Middle',
         textClass: 'text-[#0B4F9C]',
         barClass: 'bg-[#0B4F9C]'
       };
     }
+
     return {
-      label: 'Zero',
-      textClass: 'text-[#B45309]',
-      barClass: 'bg-[#D97706]'
+      label: 'Low',
+      textClass: 'text-[#DC2626]',
+      barClass: 'bg-[#DC2626]'
     };
   };
 
@@ -300,7 +311,6 @@ export default function StlWiseResultSection({
           {sortedStlStats.map((item, index) => {
             const stlId = item.stl.id || String(index);
             const isExpanded = expandedStlId === stlId;
-            const perf = getPerformanceTier(item.totalConvert, index);
 
             const targetConvert = item.stl.target || 0;
             const hasTarget = targetConvert > 0;
@@ -309,6 +319,8 @@ export default function StlWiseResultSection({
             const graphPercent = hasTarget
               ? progressRatio
               : item.totalConvert > 0 ? Math.max(Math.round((item.totalConvert / maxConvert) * 100), 8) : 0;
+            const displayPercent = hasTarget ? rawRatio : (item.totalConvert > 0 ? graphPercent : 0);
+            const perf = getPerformanceTier(item.totalConvert, displayPercent, hasTarget);
 
             return (
               <div key={stlId} className="py-3 first:pt-0 last:pb-0">
@@ -351,20 +363,21 @@ export default function StlWiseResultSection({
                             </span>
                           </>
                         )}
-                        <span aria-hidden="true">·</span>
-                        <span className={`font-semibold ${perf.textClass}`}>{perf.label}</span>
                       </div>
 
                       {/* Progress Bar */}
-                      <div className="flex items-center gap-2 mt-1.5 max-w-[200px]">
+                      <div className="flex items-center gap-2 mt-1.5 max-w-[240px]">
                         <div className="flex-1 h-1.5 bg-[#F1F5F9] rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${perf.barClass} transition-all duration-300`}
                             style={{ width: `${graphPercent}%` }}
                           />
                         </div>
-                        <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
-                          {hasTarget ? `${rawRatio}%` : `${item.totalConvert > 0 ? graphPercent : 0}%`}
+                        <span className="text-[11px] font-mono tabular-nums text-[#64748B] whitespace-nowrap">
+                          {displayPercent}%
+                        </span>
+                        <span className={`text-[11px] font-bold whitespace-nowrap ${perf.textClass}`}>
+                          {perf.label}
                         </span>
                       </div>
                     </div>
