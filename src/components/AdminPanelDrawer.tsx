@@ -410,8 +410,9 @@ const AdminPanelDrawer: React.FC<AdminPanelDrawerProps> = ({
                   <label className="text-[11px] font-semibold text-[#64748B] block mb-2">
                     Select Duration
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     {[
+                      { label: '30 Sec', val: 30 },
                       { label: '15 Min', val: 900 },
                       { label: '30 Min', val: 1800 },
                       { label: '45 Min', val: 2700 },

@@ -35,7 +35,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenMenu,
 }) => {
   return (
-    <header className="sticky top-0 z-[200] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-[#E5E7EB] dark:border-slate-800 px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 transition-colors">
+    <header className="sticky top-0 z-[200] bg-gradient-to-r from-white via-[#F8FBFF] to-[#EEF5FF] backdrop-blur-md border-b border-[#D6E6FF] px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 transition-colors">
       {/* Left: Brand Logo & Title */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#1D6CE0] to-[#0B4F9C] text-white flex items-center justify-center font-extrabold text-sm sm:text-base shrink-0 overflow-hidden shadow-[0_2px_8px_rgba(11,79,156,0.25)]">

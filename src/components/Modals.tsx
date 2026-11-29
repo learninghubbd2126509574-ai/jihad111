@@ -23,6 +23,7 @@ import {
   Users,
   Lock,
   Gift,
+  Bell,
 } from 'lucide-react';
 import RankingExportTemplate from './RankingExportTemplate';
 import CartoonAvatar from './CartoonAvatar';
@@ -1636,3 +1637,124 @@ export const AdminLoginModal = ({
     </div>
   );
 };
+
+export const NotificationPermissionModal = ({
+  isOpen,
+  onAllow,
+  onCancel,
+}: {
+  isOpen: boolean;
+  onAllow: () => Promise<void>;
+  onCancel: () => void;
+}) => {
+  if (!isOpen) return null;
+
+  const isDenied =
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    Notification.permission === 'denied';
+
+  return (
+    <div
+      className="fixed inset-0 z-[1400] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-fade-in select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notification-perm-title"
+      onClick={onCancel}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white border border-[#E2E8F0] rounded-2xl max-w-[380px] w-full overflow-hidden shadow-[0_24px_60px_rgba(7,22,48,0.28)] animate-slide-up"
+      >
+        {/* Formal Corporate Header */}
+        <div className="bg-gradient-to-r from-[#071D42] via-[#0B3574] to-[#0B4F9C] px-5 py-4 text-white flex items-center justify-between border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/12 border border-white/20 flex items-center justify-center shrink-0">
+              <Bell size={20} strokeWidth={2} className="text-[#FDE68A]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-200/90">
+                System Alerts
+              </div>
+              <h3
+                id="notification-perm-title"
+                className="text-sm sm:text-base font-bold text-white truncate"
+              >
+                নোটিফিকেশন পারমিশন
+              </h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Cancel"
+            className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-5 space-y-4">
+          {isDenied ? (
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 text-left space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#B91C1C]">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>ব্রাউজারে নোটিফিকেশন ব্লক করা আছে</span>
+              </div>
+              <p className="text-xs text-[#7F1D1D] leading-relaxed">
+                নোটিফিকেশন চালু করতে ব্রাউজারের অ্যাড্রেস বারের{' '}
+                <span className="font-bold">লক বা সেটিংস আইকন</span> থেকে{' '}
+                <span className="font-bold">Notifications → Allow</span> সিলেক্ট করে পেজ রিলোড করুন।
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-[#475569] leading-relaxed">
+                সঠিক সময়ে কাজের আপডেট ও রিমাইন্ডার পেতে আপনার ব্রাউজারের নোটিফিকেশন পারমিশন চালু রাখা জরুরি।
+              </p>
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] divide-y divide-[#E2E8F0]">
+                <div className="flex items-center gap-3 p-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#EEF5FF] text-[#0B4F9C] flex items-center justify-center shrink-0">
+                    <CheckCircle2 size={15} />
+                  </div>
+                  <span className="text-xs font-semibold text-[#1E293B]">
+                    সেশন টাইমার অন হওয়ার সাথে সাথে ইনস্ট্যান্ট অ্যালার্ট
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 p-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shrink-0">
+                    <Clock size={15} />
+                  </div>
+                  <span className="text-xs font-semibold text-[#1E293B]">
+                    সময় শেষ হওয়ার ৫ মিনিট আগে অটো রিমাইন্ডার
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex flex-col gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onAllow}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+            >
+              {isDenied ? 'পুনরায় যাচাই করুন' : 'Allow Notifications'}
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-[#475569] font-bold text-xs transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+

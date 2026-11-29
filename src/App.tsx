@@ -1028,7 +1028,7 @@ export default function App() {
     async (overrideDuration?: number) => {
       try {
         let duration = overrideDuration || timerDurationSelect || 1800;
-        if (typeof duration !== 'number' || duration < 600 || isNaN(duration)) {
+        if (typeof duration !== 'number' || duration < 10 || isNaN(duration)) {
           duration = 1800;
         }
         const now = Date.now();
@@ -1039,7 +1039,8 @@ export default function App() {
           timerEndTime: endTime,
           timerDuration: duration,
         });
-        showMsg(`Submission session started for ${Math.round(duration / 60)} minutes!`, 'success');
+        const durationText = duration < 60 ? `${duration} seconds` : `${Math.round(duration / 60)} minutes`;
+        showMsg(`Submission session started for ${durationText}!`, 'success');
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'config/global', showMsg);
       }
@@ -2136,16 +2137,22 @@ export default function App() {
                     log.submittedAt.seconds ? log.submittedAt.seconds * 1000 : log.submittedAt
                   );
             if (subDate.getFullYear() === currentYear && subDate.getMonth() === currentMonth) {
-              submittedDaysSet.add(format(subDate, 'yyyy-MM-dd'));
+              const dStr = format(subDate, 'yyyy-MM-dd');
+              submittedDaysSet.add(dStr);
+              if (subDate.getHours() < 6) {
+                const prev = new Date(subDate);
+                prev.setDate(prev.getDate() - 1);
+                submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
+              }
             }
           } catch {}
         }
       });
 
-      // Only count today's results[memberId] if it was actually updated today (prevents stale yesterday flags after midnight)
+      // Only count today's results[memberId] if it was actually updated today or late night post-midnight
       const memberRes = memberId ? results[memberId] : undefined;
       if (memberRes?.submitted) {
-        let isResultFromToday = true;
+        submittedDaysSet.add(todayStr);
         if (memberRes.updatedAt) {
           try {
             const resDate =
@@ -2156,13 +2163,12 @@ export default function App() {
                       ? (memberRes.updatedAt as any).seconds * 1000
                       : memberRes.updatedAt
                   );
-            if (!isNaN(resDate.getTime())) {
-              isResultFromToday = format(resDate, 'yyyy-MM-dd') === todayStr;
+            if (!isNaN(resDate.getTime()) && resDate.getHours() < 6) {
+              const prev = new Date(resDate);
+              prev.setDate(prev.getDate() - 1);
+              submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
             }
           } catch {}
-        }
-        if (isResultFromToday) {
-          submittedDaysSet.add(todayStr);
         }
       }
 
@@ -2947,63 +2953,62 @@ export default function App() {
       message:
         "This will reset today's session submissions, total converts, total leads, and elite performers back to zero.",
       onConfirm: async () => {
-        try {
-          // 1. Immediately reset local results state so Total Lead, Total Convert, and Elite performers reset to 0
-          const emptyResults: Record<string, Result> = {};
-          members.forEach((m) => {
-            emptyResults[m.id] = {
-              id: m.id,
-              memberId: m.id,
+        setShowConfirm(null);
+        const emptyResults: Record<string, Result> = {};
+        members.forEach((m) => {
+          emptyResults[m.id] = {
+            id: m.id,
+            memberId: m.id,
+            lead: 0,
+            convert: 0,
+            personalLead: 0,
+            submitted: false,
+            updatedAt: null,
+          };
+          if (m.whatsapp) {
+            emptyResults[m.whatsapp] = {
+              id: m.whatsapp,
+              memberId: m.whatsapp,
               lead: 0,
               convert: 0,
               personalLead: 0,
               submitted: false,
               updatedAt: null,
             };
-            if (m.whatsapp) {
-              emptyResults[m.whatsapp] = {
-                id: m.whatsapp,
-                memberId: m.whatsapp,
+          }
+        });
+        setResults(emptyResults);
+        showMsg("Today's submission data cleared instantly!", 'success');
+
+        (async () => {
+          try {
+            const snap = await getDocs(collection(db, 'results'));
+            const batch = writeBatch(db);
+            for (const d of snap.docs) {
+              batch.set(d.ref, {
+                memberId: d.id,
                 lead: 0,
                 convert: 0,
                 personalLead: 0,
                 submitted: false,
-                updatedAt: null,
-              };
+                updatedAt: serverTimestamp(),
+              });
             }
-          });
-          setResults(emptyResults);
-
-          // 2. Persist zeroed results to database
-          const snap = await getDocs(collection(db, 'results'));
-          const batch = writeBatch(db);
-          for (const d of snap.docs) {
-            batch.set(d.ref, {
-              memberId: d.id,
-              lead: 0,
-              convert: 0,
-              personalLead: 0,
-              submitted: false,
-              updatedAt: serverTimestamp(),
-            });
+            for (const m of members) {
+              batch.set(doc(db, 'results', m.id), {
+                memberId: m.id,
+                lead: 0,
+                convert: 0,
+                personalLead: 0,
+                submitted: false,
+                updatedAt: serverTimestamp(),
+              });
+            }
+            await batch.commit();
+          } catch (err) {
+            console.warn('Background clear results error:', err);
           }
-          for (const m of members) {
-            batch.set(doc(db, 'results', m.id), {
-              memberId: m.id,
-              lead: 0,
-              convert: 0,
-              personalLead: 0,
-              submitted: false,
-              updatedAt: serverTimestamp(),
-            });
-          }
-          await batch.commit();
-
-          showMsg("Today's submission data cleared! Totals and Elite performers reset to zero.", 'success');
-          setShowConfirm(null);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, 'results', showMsg);
-        }
+        })();
       },
     });
   };
@@ -3656,55 +3661,59 @@ export default function App() {
 
   if (!isAuthReady || !isConfigReady) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-[#0F172A] select-none overflow-hidden relative">
-        {/* Soft background ambient glow */}
-        <div className="absolute w-72 h-72 rounded-full bg-[#0B4F9C]/5 blur-3xl pointer-events-none" />
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-[#0F172A] select-none">
+        <div className="relative w-24 h-24 flex items-center justify-center mb-6">
+          {/* Clean circular progress track & smooth rotating arc */}
+          <svg
+            viewBox="0 0 96 96"
+            className="absolute inset-0 w-full h-full animate-spin"
+            style={{ animationDuration: '1s' }}
+            aria-hidden="true"
+          >
+            <circle
+              cx="48"
+              cy="48"
+              r="45"
+              fill="none"
+              stroke="#E2E8F0"
+              strokeWidth="3"
+            />
+            <circle
+              cx="48"
+              cy="48"
+              r="45"
+              fill="none"
+              stroke="#0B4F9C"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray="72 212"
+            />
+          </svg>
 
-        <div className="relative w-32 h-32 flex items-center justify-center mb-8">
-          {/* Outer dashed spinning ring */}
-          <div
-            className="absolute inset-0 rounded-[32px] border-2 border-dashed border-[#0B4F9C]/40 animate-spin"
-            style={{ animationDuration: '10s' }}
-          />
-          {/* Fast rotating outer gradient ring */}
-          <div
-            className="absolute inset-1 rounded-[28px] bg-gradient-to-tr from-[#0B4F9C] via-[#38BDF8] to-[#1D4ED8] animate-spin opacity-90 shadow-[0_10px_25px_rgba(11,79,156,0.25)]"
-            style={{ animationDuration: '3s' }}
-          />
-          {/* Pulsing ring */}
-          <div
-            className="absolute -inset-2 rounded-[36px] border border-[#0B4F9C]/20 animate-ping opacity-20"
-            style={{ animationDuration: '2.5s' }}
-          />
-          {/* Inner core white badge with rotating logo / U */}
-          <div className="relative w-26 h-26 rounded-[22px] bg-white border border-[#D6E6FF] shadow-[0_12px_32px_rgba(11,79,156,0.18)] flex items-center justify-center overflow-hidden animate-pulse">
+          {/* Circular center logo matched snugly to the inner ring */}
+          <div className="relative w-[84px] h-[84px] rounded-full bg-white flex items-center justify-center overflow-hidden">
             {config.customLogo ? (
               <img
                 src={config.customLogo}
                 alt="Unity Earning"
-                className="w-full h-full object-cover transform scale-105"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
               />
             ) : (
-              <span className="font-extrabold text-4xl tracking-tight text-[#0B4F9C] font-mono">
+              <span className="font-extrabold text-2xl tracking-tight text-[#0B4F9C] font-mono">
                 UE
               </span>
             )}
           </div>
         </div>
 
-        <div className="text-center space-y-2 z-10">
-          <h2 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+        <div className="text-center space-y-1.5">
+          <h2 className="text-xl font-extrabold tracking-tight text-[#0F172A]">
             Unity <span className="text-[#0B4F9C]">Earning</span>
           </h2>
           <p className="text-xs text-[#64748B] font-medium tracking-wide">
-            Performance &amp; Learning Portal
+            Loading portal...
           </p>
-          <div className="pt-3 flex items-center justify-center gap-2.5 px-4 py-2 rounded-full bg-[#F4F6F9] border border-[#E5E7EB] shadow-sm">
-            <Loader2 size={15} className="animate-spin text-[#0B4F9C]" />
-            <span className="text-xs font-bold text-[#334155] tracking-wider">
-              Loading portal...
-            </span>
-          </div>
         </div>
       </div>
     );

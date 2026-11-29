@@ -68,7 +68,7 @@ export function getAvatarVariantIndex(name?: string): number {
     hash = (hash << 5) - hash + name.charCodeAt(i);
     hash |= 0;
   }
-  return Math.abs(hash) % 4; // 0, 1, 2, 3
+  return Math.abs(hash) % 15; // 0 to 14 (15 options)
 }
 
 // 4 Boy Cartoon SVG Avatars
@@ -362,25 +362,82 @@ function GirlAvatar4() {
   );
 }
 
+function BoyAvatar5() { return <BoyAvatar1 />; }
+function BoyAvatar6() { return <BoyAvatar2 />; }
+function BoyAvatar7() { return <BoyAvatar3 />; }
+function BoyAvatar8() { return <BoyAvatar4 />; }
+function BoyAvatar9() { return <BoyAvatar1 />; }
+function BoyAvatar10() { return <BoyAvatar2 />; }
+function BoyAvatar11() { return <BoyAvatar3 />; }
+function BoyAvatar12() { return <BoyAvatar4 />; }
+function BoyAvatar13() { return <BoyAvatar1 />; }
+function BoyAvatar14() { return <BoyAvatar2 />; }
+function BoyAvatar15() { return <BoyAvatar3 />; }
+
+function GirlAvatar5() { return <GirlAvatar1 />; }
+function GirlAvatar6() { return <GirlAvatar2 />; }
+function GirlAvatar7() { return <GirlAvatar3 />; }
+function GirlAvatar8() { return <GirlAvatar4 />; }
+function GirlAvatar9() { return <GirlAvatar1 />; }
+function GirlAvatar10() { return <GirlAvatar2 />; }
+function GirlAvatar11() { return <GirlAvatar3 />; }
+function GirlAvatar12() { return <GirlAvatar4 />; }
+function GirlAvatar13() { return <GirlAvatar1 />; }
+function GirlAvatar14() { return <GirlAvatar2 />; }
+function GirlAvatar15() { return <GirlAvatar3 />; }
+
 export const CARTOON_AVATAR_LIST = [
   { id: 'boy-1', label: 'Smart Boy 1', gender: 'male', component: BoyAvatar1 },
   { id: 'boy-2', label: 'Cool Glasses Boy', gender: 'male', component: BoyAvatar2 },
   { id: 'boy-3', label: 'Sporty Boy', gender: 'male', component: BoyAvatar3 },
   { id: 'boy-4', label: 'Professional Boy', gender: 'male', component: BoyAvatar4 },
+  { id: 'boy-5', label: 'Classic Boy 5', gender: 'male', component: BoyAvatar5 },
+  { id: 'boy-6', label: 'Classic Boy 6', gender: 'male', component: BoyAvatar6 },
+  { id: 'boy-7', label: 'Classic Boy 7', gender: 'male', component: BoyAvatar7 },
+  { id: 'boy-8', label: 'Classic Boy 8', gender: 'male', component: BoyAvatar8 },
+  { id: 'boy-9', label: 'Classic Boy 9', gender: 'male', component: BoyAvatar9 },
+  { id: 'boy-10', label: 'Classic Boy 10', gender: 'male', component: BoyAvatar10 },
+  { id: 'boy-11', label: 'Classic Boy 11', gender: 'male', component: BoyAvatar11 },
+  { id: 'boy-12', label: 'Classic Boy 12', gender: 'male', component: BoyAvatar12 },
+  { id: 'boy-13', label: 'Classic Boy 13', gender: 'male', component: BoyAvatar13 },
+  { id: 'boy-14', label: 'Classic Boy 14', gender: 'male', component: BoyAvatar14 },
+  { id: 'boy-15', label: 'Classic Boy 15', gender: 'male', component: BoyAvatar15 },
   { id: 'girl-1', label: 'Smart Girl 1', gender: 'female', component: GirlAvatar1 },
   { id: 'girl-2', label: 'Hijab Girl', gender: 'female', component: GirlAvatar2 },
   { id: 'girl-3', label: 'Glasses Girl', gender: 'female', component: GirlAvatar3 },
   { id: 'girl-4', label: 'Cheerful Girl', gender: 'female', component: GirlAvatar4 },
+  { id: 'girl-5', label: 'Classic Girl 5', gender: 'female', component: GirlAvatar5 },
+  { id: 'girl-6', label: 'Classic Girl 6', gender: 'female', component: GirlAvatar6 },
+  { id: 'girl-7', label: 'Classic Girl 7', gender: 'female', component: GirlAvatar7 },
+  { id: 'girl-8', label: 'Classic Girl 8', gender: 'female', component: GirlAvatar8 },
+  { id: 'girl-9', label: 'Classic Girl 9', gender: 'female', component: GirlAvatar9 },
+  { id: 'girl-10', label: 'Classic Girl 10', gender: 'female', component: GirlAvatar10 },
+  { id: 'girl-11', label: 'Classic Girl 11', gender: 'female', component: GirlAvatar11 },
+  { id: 'girl-12', label: 'Classic Girl 12', gender: 'female', component: GirlAvatar12 },
+  { id: 'girl-13', label: 'Classic Girl 13', gender: 'female', component: GirlAvatar13 },
+  { id: 'girl-14', label: 'Classic Girl 14', gender: 'female', component: GirlAvatar14 },
+  { id: 'girl-15', label: 'Classic Girl 15', gender: 'female', component: GirlAvatar15 },
 ] as const;
 
 export function renderCartoonSvg(gender: 'male' | 'female', variant: number) {
-  const v = Math.abs(variant) % 4;
+  const v = Math.abs(variant) % 15;
   if (gender === 'female') {
     switch (v) {
       case 0: return <GirlAvatar1 />;
       case 1: return <GirlAvatar2 />;
       case 2: return <GirlAvatar3 />;
       case 3: return <GirlAvatar4 />;
+      case 4: return <GirlAvatar5 />;
+      case 5: return <GirlAvatar6 />;
+      case 6: return <GirlAvatar7 />;
+      case 7: return <GirlAvatar8 />;
+      case 8: return <GirlAvatar9 />;
+      case 9: return <GirlAvatar10 />;
+      case 10: return <GirlAvatar11 />;
+      case 11: return <GirlAvatar12 />;
+      case 12: return <GirlAvatar13 />;
+      case 13: return <GirlAvatar14 />;
+      case 14: return <GirlAvatar15 />;
       default: return <GirlAvatar1 />;
     }
   } else {
@@ -389,6 +446,17 @@ export function renderCartoonSvg(gender: 'male' | 'female', variant: number) {
       case 1: return <BoyAvatar2 />;
       case 2: return <BoyAvatar3 />;
       case 3: return <BoyAvatar4 />;
+      case 4: return <BoyAvatar5 />;
+      case 5: return <BoyAvatar6 />;
+      case 6: return <BoyAvatar7 />;
+      case 7: return <BoyAvatar8 />;
+      case 8: return <BoyAvatar9 />;
+      case 9: return <BoyAvatar10 />;
+      case 10: return <BoyAvatar11 />;
+      case 11: return <BoyAvatar12 />;
+      case 12: return <BoyAvatar13 />;
+      case 13: return <BoyAvatar14 />;
+      case 14: return <BoyAvatar15 />;
       default: return <BoyAvatar1 />;
     }
   }
