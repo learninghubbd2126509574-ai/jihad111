@@ -2757,20 +2757,16 @@ export default function App() {
         });
       }
 
-      const memberTypeLower = (member?.type || currentAuthUser?.position || '').toLowerCase();
-      const isLeader = memberTypeLower.includes('leader');
-      const isTrainer = memberTypeLower.includes('trainer');
-
-      if (isLeader || isTrainer) {
+      if (member && (member.type === 'leader' || member.type === 'trainer')) {
+        const isLeader = member.type === 'leader';
         const rankingList = isLeader ? leaderRanking : trainerRanking;
-        const targetMemberName = member?.name || currentAuthUser?.fullName || '';
-        const cleanMemberName = normalizeName(targetMemberName);
+        const cleanMemberName = normalizeName(member.name);
         const cleanResolvedWa = normalizeWhatsapp(resolvedWhatsapp);
         const rankingEntry = rankingList.find(
           (r) =>
-            (member?.id && r.id === member.id) ||
+            r.id === member!.id ||
             (cleanResolvedWa && (r.id === cleanResolvedWa || normalizeWhatsapp((r as any).whatsapp) === cleanResolvedWa)) ||
-            (cleanMemberName && r.name && (normalizeName(r.name) === cleanMemberName || normalizeName(r.name).includes(cleanMemberName) || cleanMemberName.includes(normalizeName(r.name))))
+            (cleanMemberName && r.name && normalizeName(r.name) === cleanMemberName)
         );
         const coll = isLeader ? 'leaderRanking' : 'trainerRanking';
         const setRankingState = isLeader ? setLeaderRanking : setTrainerRanking;
@@ -4485,23 +4481,16 @@ export default function App() {
           (r) =>
             r.id === m.id ||
             (cleanMWa && (r.id === cleanMWa || normalizeWhatsapp((r as any).whatsapp) === cleanMWa)) ||
-            (cleanM && r.name && (normalizeName(r.name) === cleanM || normalizeName(r.name).includes(cleanM) || cleanM.includes(normalizeName(r.name))))
+            (cleanM && r.name && normalizeName(r.name) === cleanM)
         );
         const res =
           results[m.id] ||
           (cleanMWa ? results[cleanMWa] || results[`member_${cleanMWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-        const baseScore = Number(rankingEntry?.score) || 0;
-        const baseLeads = Number(rankingEntry?.leads) || 0;
-        const totalScore = baseScore + todayConvert;
-        const totalLeads = baseLeads + todayPersonalLead;
         return {
           ...m,
           type: 'leader' as const,
-          baseScore,
-          score: totalScore,
-          leads: totalLeads,
+          score: rankingEntry?.score ?? (res?.submitted ? res.convert : 0),
+          leads: rankingEntry?.leads ?? (res?.submitted ? res.personalLead : 0),
           result: res || {
             id: m.id,
             memberId: m.id,
@@ -4523,23 +4512,16 @@ export default function App() {
           (r) =>
             r.id === m.id ||
             (cleanMWa && (r.id === cleanMWa || normalizeWhatsapp((r as any).whatsapp) === cleanMWa)) ||
-            (cleanM && r.name && (normalizeName(r.name) === cleanM || normalizeName(r.name).includes(cleanM) || cleanM.includes(normalizeName(r.name))))
+            (cleanM && r.name && normalizeName(r.name) === cleanM)
         );
         const res =
           results[m.id] ||
           (cleanMWa ? results[cleanMWa] || results[`member_${cleanMWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-        const baseScore = Number(rankingEntry?.score) || 0;
-        const baseLeads = Number(rankingEntry?.leads) || 0;
-        const totalScore = baseScore + todayConvert;
-        const totalLeads = baseLeads + todayPersonalLead;
         return {
           ...m,
           type: 'trainer' as const,
-          baseScore,
-          score: totalScore,
-          leads: totalLeads,
+          score: rankingEntry?.score ?? (res?.submitted ? res.convert : 0),
+          leads: rankingEntry?.leads ?? (res?.submitted ? res.personalLead : 0),
           result: res || {
             id: m.id,
             memberId: m.id,
@@ -4600,20 +4582,13 @@ export default function App() {
         const res =
           results[r.id] ||
           (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-        const baseScore = Number(r.score) || 0;
-        const baseLeads = Number(r.leads) || 0;
-        const totalScore = baseScore + todayConvert;
-        const totalLeads = baseLeads + todayPersonalLead;
         mergedLeadersForRanking.push({
           id: r.id,
           name: r.name || cleanRWa || 'Leader',
           whatsapp: (r as any).whatsapp || '',
           type: 'leader' as const,
-          baseScore,
-          score: totalScore,
-          leads: totalLeads,
+          score: r.score || 0,
+          leads: r.leads || 0,
           result: res || {
             id: r.id,
             memberId: r.id,
@@ -4641,20 +4616,13 @@ export default function App() {
         const res =
           results[r.id] ||
           (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-        const baseScore = Number(r.score) || 0;
-        const baseLeads = Number(r.leads) || 0;
-        const totalScore = baseScore + todayConvert;
-        const totalLeads = baseLeads + todayPersonalLead;
         mergedTrainersForRanking.push({
           id: r.id,
           name: r.name || cleanRWa || 'Trainer',
           whatsapp: (r as any).whatsapp || '',
           type: 'trainer' as const,
-          baseScore,
-          score: totalScore,
-          leads: totalLeads,
+          score: r.score || 0,
+          leads: r.leads || 0,
           result: res || {
             id: r.id,
             memberId: r.id,
@@ -4684,24 +4652,16 @@ export default function App() {
           const trainerRankMatch = dedupedTrainerRanking.find(
             (r) =>
               (cleanUWa && (normalizeWhatsapp((r as any).whatsapp) === cleanUWa || r.id === cleanUWa)) ||
-              (cleanU && r.name && (normalizeName(r.name) === cleanU || normalizeName(r.name).includes(cleanU) || cleanU.includes(normalizeName(r.name))))
+              (cleanU && r.name && normalizeName(r.name) === cleanU)
           );
-          const res = results[trainerRankMatch?.id || ''] || results[u.whatsapp] || results[`member_${cleanUWa}`];
-          const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-          const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-          const baseScore = Number(trainerRankMatch?.score || (u as any).score) || 0;
-          const baseLeads = Number(trainerRankMatch?.leads || (u as any).leads) || 0;
-          const totalScore = baseScore + todayConvert;
-          const totalLeads = baseLeads + todayPersonalLead;
           mergedTrainersForRanking.push({
             id: trainerRankMatch?.id || u.id || u.whatsapp,
             name: u.fullName,
             whatsapp: u.whatsapp,
             type: 'trainer' as const,
-            baseScore,
-            score: totalScore,
-            leads: totalLeads,
-            result: res || {
+            score: trainerRankMatch?.score || (u as any).score || 0,
+            leads: trainerRankMatch?.leads || (u as any).leads || 0,
+            result: results[trainerRankMatch?.id || ''] || results[u.whatsapp] || results[`member_${cleanUWa}`] || {
               id: u.whatsapp,
               memberId: u.whatsapp,
               lead: 0,
@@ -4722,24 +4682,16 @@ export default function App() {
           const leaderRankMatch = dedupedLeaderRanking.find(
             (r) =>
               (cleanUWa && (normalizeWhatsapp((r as any).whatsapp) === cleanUWa || r.id === cleanUWa)) ||
-              (cleanU && r.name && (normalizeName(r.name) === cleanU || normalizeName(r.name).includes(cleanU) || cleanU.includes(normalizeName(r.name))))
+              (cleanU && r.name && normalizeName(r.name) === cleanU)
           );
-          const res = results[leaderRankMatch?.id || ''] || results[u.whatsapp] || results[`member_${cleanUWa}`];
-          const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-          const todayPersonalLead = res?.submitted && Number(res.personalLead) > 0 ? Number(res.personalLead) : 0;
-          const baseScore = Number(leaderRankMatch?.score || (u as any).score) || 0;
-          const baseLeads = Number(leaderRankMatch?.leads || (u as any).leads) || 0;
-          const totalScore = baseScore + todayConvert;
-          const totalLeads = baseLeads + todayPersonalLead;
           mergedLeadersForRanking.push({
             id: leaderRankMatch?.id || u.id || u.whatsapp,
             name: u.fullName,
             whatsapp: u.whatsapp,
             type: 'leader' as const,
-            baseScore,
-            score: totalScore,
-            leads: totalLeads,
-            result: res || {
+            score: leaderRankMatch?.score || (u as any).score || 0,
+            leads: leaderRankMatch?.leads || (u as any).leads || 0,
+            result: results[leaderRankMatch?.id || ''] || results[u.whatsapp] || results[`member_${cleanUWa}`] || {
               id: u.whatsapp,
               memberId: u.whatsapp,
               lead: 0,
@@ -4782,20 +4734,8 @@ export default function App() {
         allSorted[0]?.result?.submitted && allSorted[0]?.result?.convert > 0 ? allSorted[0] : null,
       sortedLeaders: sortedL,
       sortedTrainers: sortedT,
-      sortedLeaderRanking: [...dedupedLeaderRanking].map((r) => {
-        const cleanR = normalizeName(r.name || '');
-        const cleanRWa = normalizeWhatsapp((r as any).whatsapp || '');
-        const res = results[r.id] || (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        return { ...r, score: (Number(r.score) || 0) + todayConvert };
-      }).sort((a, b) => (b.score || 0) - (a.score || 0)),
-      sortedTrainerRanking: [...dedupedTrainerRanking].map((r) => {
-        const cleanR = normalizeName(r.name || '');
-        const cleanRWa = normalizeWhatsapp((r as any).whatsapp || '');
-        const res = results[r.id] || (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
-        const todayConvert = res?.submitted && Number(res.convert) > 0 ? Number(res.convert) : 0;
-        return { ...r, score: (Number(r.score) || 0) + todayConvert };
-      }).sort((a, b) => (b.score || 0) - (a.score || 0)),
+      sortedLeaderRanking: [...dedupedLeaderRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
+      sortedTrainerRanking: [...dedupedTrainerRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
       sortedLeadersByRanking: sortedLR,
       sortedTrainersByRanking: sortedTR,
     };
@@ -5128,8 +5068,8 @@ export default function App() {
             customLogo={config.customLogo}
             myMember={myMember}
             results={results}
-            leaderRanking={sortedLeaderRanking}
-            trainerRanking={sortedTrainerRanking}
+            leaderRanking={leaderRanking}
+            trainerRanking={trainerRanking}
             savingPic={savingPic}
             updatingPass={updatingPass}
             onProfilePicFile={handleProfilePicFile}

@@ -335,11 +335,10 @@ export function deduplicateRankingMembers<
     const itemWaKey = normalizeWhatsapp(item.whatsapp);
 
     const matchIdx = deduped.findIndex((existing) => {
-      if (item.id === existing.id) return true;
       const existingWaKey = normalizeWhatsapp(existing.whatsapp);
       if (itemWaKey && existingWaKey && itemWaKey === existingWaKey) return true;
       const existingNameKey = normalizeName(existing.name);
-      if (itemNameKey && existingNameKey && (itemNameKey === existingNameKey || itemNameKey.includes(existingNameKey) || existingNameKey.includes(itemNameKey))) {
+      if (itemNameKey && existingNameKey && itemNameKey === existingNameKey) {
         return !hasConflictingWhatsapp(itemWaKey, existingWaKey);
       }
       return false;
@@ -351,16 +350,21 @@ export function deduplicateRankingMembers<
     }
 
     const existing = deduped[matchIdx];
-    const isSameId = item.id === existing.id;
-    const primary = (item.score || 0) >= (existing.score || 0) ? item : existing;
-    const secondary = (item.score || 0) >= (existing.score || 0) ? existing : item;
+    const preferItem =
+      (item.score || 0) > (existing.score || 0) ||
+      ((item.score || 0) === (existing.score || 0) &&
+        Boolean(normalizeWhatsapp(item.whatsapp)) &&
+        !normalizeWhatsapp(existing.whatsapp));
+
+    const primary = preferItem ? item : existing;
+    const secondary = preferItem ? existing : item;
 
     deduped[matchIdx] = {
       ...secondary,
       ...primary,
       name: primary.name || secondary.name,
-      score: isSameId ? Math.max(primary.score || 0, secondary.score || 0) : (primary.score || 0) + (secondary.score || 0),
-      leads: isSameId ? Math.max(primary.leads || 0, secondary.leads || 0) : (primary.leads || 0) + (secondary.leads || 0),
+      score: Math.max(primary.score || 0, secondary.score || 0),
+      leads: Math.max(primary.leads || 0, secondary.leads || 0),
       whatsapp: primary.whatsapp || secondary.whatsapp || '',
       profilePic: primary.profilePic || secondary.profilePic || '',
     };
