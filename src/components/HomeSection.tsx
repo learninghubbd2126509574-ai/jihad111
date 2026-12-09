@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { Config, Member, Result, UserRegistration } from '../types';
-import { formatMemberName } from '../utils/helpers';
+import { formatMemberName, normalizeName } from '../utils/helpers';
 
 import bannerTeamwork from '../assets/images/unity_banner_teamwork_1795424636443.jpg';
 import bannerElearning from '../assets/images/unity_banner_elearning_1795424635783.jpg';
@@ -210,13 +210,14 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
   }, [isPaused]);
 
   const findAvatar = (name: string) => {
-    const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const clean = normalizeName(name);
+    if (!clean) return undefined;
     const memberMatch = members.find(
-      (m) => m.name?.trim().toLowerCase().replace(/\s+/g, ' ') === clean && (m as any).profilePic
+      (m) => normalizeName(m.name) === clean && (m as any).profilePic
     );
     if ((memberMatch as any)?.profilePic) return (memberMatch as any).profilePic as string;
     return approvedUsers.find(
-      (u) => u.fullName?.trim().toLowerCase().replace(/\s+/g, ' ') === clean
+      (u) => normalizeName(u.fullName) === clean
     )?.profilePic;
   };
 

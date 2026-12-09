@@ -235,16 +235,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
           </div>
 
-          {/* Cartoon Avatar Picker */}
+          {/* Professional Avatar Picker */}
           <div className="p-5 sm:p-6 border-b border-[#E5E7EB]">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
-                Choose Cartoon Avatar
+                Professional Default Avatars
               </h3>
-              <span className="text-[11px] font-semibold text-[#64748B]">8 Options</span>
+              <span className="text-[11px] font-semibold text-[#64748B]">
+                {CARTOON_AVATAR_LIST.length} Portraits
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {CARTOON_AVATAR_LIST.map((avatar) => {
                 const isSelected = currentAuthUser.profilePic === `cartoon:${avatar.id}`;
                 return (
@@ -253,24 +255,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     onClick={() => onSelectCartoonAvatar(avatar.id)}
                     disabled={savingPic}
-                    className={`p-2.5 rounded-xl flex flex-col items-center gap-1.5 transition-colors text-center cursor-pointer border ${
+                    className={`p-2.5 rounded-xl flex items-center gap-2.5 transition-colors text-left cursor-pointer border ${
                       isSelected
                         ? 'bg-[#EEF5FF] border-[#0B4F9C]'
                         : 'bg-[#F8FAFC] border-[#E5E7EB] hover:border-[#CBD5E1]'
                     }`}
                   >
-                    <div className="w-12 h-12 rounded-full overflow-hidden bg-white border border-[#E5E7EB] relative">
+                    <div className="w-11 h-11 rounded-full overflow-hidden bg-white border border-[#E5E7EB] relative shrink-0">
                       <CartoonAvatar src={`cartoon:${avatar.id}`} name={avatar.label} />
                       {isSelected && (
-                        <div className="absolute top-0 right-0 w-4 h-4 rounded-full bg-[#0B4F9C] text-white flex items-center justify-center">
+                        <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0B4F9C] text-white flex items-center justify-center border border-white">
                           <Check size={10} strokeWidth={3} />
                         </div>
                       )}
                     </div>
-                    <div className="w-full min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-[#0F172A] truncate">{avatar.label}</div>
                       <div className="text-[10px] font-medium text-[#64748B]">
-                        {avatar.gender === 'male' ? 'Boy' : 'Girl'}
+                        {avatar.gender === 'male' ? 'Male' : 'Female'}
                       </div>
                     </div>
                   </button>

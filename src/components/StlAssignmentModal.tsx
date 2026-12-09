@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { STLMember, Member, Result, RankingMember, formatStlDisplayName, resolveTLConvertData } from './StlWiseResultSection';
+import {
+  normalizeName,
+  normalizeWhatsapp,
+  deduplicateMembers,
+} from '../utils/helpers';
 
 interface StlAssignmentModalProps {
   isOpen: boolean;
@@ -32,45 +37,91 @@ export default function StlAssignmentModal({
   results,
   onSave
 }: StlAssignmentModalProps) {
+  const dedupedLeaders = useMemo(
+    () => deduplicateMembers(teamLeaders, results),
+    [teamLeaders, results]
+  );
+
+  const resolveCanonicalTlId = useMemo(() => {
+    return (idOrName: string): string | null => {
+      if (!idOrName || !idOrName.trim()) return null;
+      const direct = dedupedLeaders.find((tl) => tl.id === idOrName);
+      if (direct) return direct.id;
+
+      const waFromRef = normalizeWhatsapp(idOrName.replace(/^(member_|user-)/, ''));
+      const rawMatch = teamLeaders.find((tl) => tl.id === idOrName);
+      const targetWa = normalizeWhatsapp(rawMatch?.whatsapp) || waFromRef;
+      const targetName = normalizeName(rawMatch?.name || idOrName);
+
+      const canonical = dedupedLeaders.find(
+        (tl) =>
+          (targetWa && normalizeWhatsapp(tl.whatsapp) === targetWa) ||
+          (targetName && normalizeName(tl.name) === targetName)
+      );
+      return canonical ? canonical.id : null;
+    };
+  }, [dedupedLeaders, teamLeaders]);
+
+  const sanitizeAssignedIds = useMemo(() => {
+    return (rawIds: string[] = []): string[] => {
+      const seen = new Set<string>();
+      const clean: string[] = [];
+      rawIds.forEach((idOrName) => {
+        const resolvedId = resolveCanonicalTlId(idOrName);
+        if (resolvedId && !seen.has(resolvedId)) {
+          seen.add(resolvedId);
+          clean.push(resolvedId);
+        }
+      });
+      return clean;
+    };
+  }, [resolveCanonicalTlId]);
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTlIds, setSelectedTlIds] = useState<string[]>(() => stl?.assignedTLs || []);
+  const [selectedTlIds, setSelectedTlIds] = useState<string[]>(() =>
+    sanitizeAssignedIds(stl?.assignedTLs || [])
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen && stl) {
-      setSelectedTlIds(stl.assignedTLs || []);
+      setSelectedTlIds(sanitizeAssignedIds(stl.assignedTLs || []));
       setSearchQuery('');
     }
-  }, [isOpen, stl]);
+  }, [isOpen, stl, sanitizeAssignedIds]);
 
   const tlToStlMap = useMemo(() => {
     const map = new Map<string, { stlId: string; stlName: string }>();
     allStls.forEach(otherStl => {
-      (otherStl.assignedTLs || []).forEach(tlId => {
-        map.set(tlId, {
-          stlId: otherStl.id,
-          stlName: formatStlDisplayName(otherStl.name)
-        });
+      (otherStl.assignedTLs || []).forEach(rawTlId => {
+        const canonicalId = resolveCanonicalTlId(rawTlId);
+        if (canonicalId) {
+          map.set(canonicalId, {
+            stlId: otherStl.id,
+            stlName: formatStlDisplayName(otherStl.name)
+          });
+        }
       });
     });
     return map;
-  }, [allStls]);
+  }, [allStls, resolveCanonicalTlId]);
 
   const filteredLeaders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return teamLeaders;
-    return teamLeaders.filter(tl =>
+    if (!q) return dedupedLeaders;
+    return dedupedLeaders.filter(tl =>
       tl.name.toLowerCase().includes(q) ||
       (tl.whatsapp && tl.whatsapp.includes(q))
     );
-  }, [teamLeaders, searchQuery]);
+  }, [dedupedLeaders, searchQuery]);
 
   const currentTotalConvert = useMemo(() => {
     return selectedTlIds.reduce((sum, tlId) => {
-      const data = resolveTLConvertData(tlId, teamLeaders, leaderRanking, results);
+      const member = dedupedLeaders.find(t => t.id === tlId);
+      const data = resolveTLConvertData(tlId, dedupedLeaders, leaderRanking, results, member);
       return sum + data.convert;
     }, 0);
-  }, [selectedTlIds, results, teamLeaders, leaderRanking]);
+  }, [selectedTlIds, results, dedupedLeaders, leaderRanking]);
 
   if (!isOpen || !stl) return null;
 
@@ -172,12 +223,12 @@ export default function StlAssignmentModal({
 
           <div className="flex items-center justify-between text-xs">
             <span className="text-[#64748B] font-medium">
-              Total TLs: <strong className="font-mono tabular-nums text-[#0F172A]">{teamLeaders.length}</strong>
+              Total TLs: <strong className="font-mono tabular-nums text-[#0F172A]">{dedupedLeaders.length}</strong>
             </span>
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setSelectedTlIds(teamLeaders.map(t => t.id))}
+                onClick={() => setSelectedTlIds(dedupedLeaders.map(t => t.id))}
                 className="text-[#0B4F9C] font-bold hover:underline cursor-pointer"
               >
                 Select All
@@ -204,7 +255,7 @@ export default function StlAssignmentModal({
               const isSelected = selectedTlIds.includes(tl.id);
               const otherStl = tlToStlMap.get(tl.id);
               const isUnderAnotherStl = otherStl && otherStl.stlId !== stl.id;
-              const converts = resolveTLConvertData(tl.id, teamLeaders, leaderRanking, results, tl).convert;
+              const converts = resolveTLConvertData(tl.id, dedupedLeaders, leaderRanking, results, tl).convert;
 
               return (
                 <div

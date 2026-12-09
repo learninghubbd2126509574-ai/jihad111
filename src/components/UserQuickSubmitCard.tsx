@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Send, CheckCircle2, User, Clock, CheckSquare, ChevronDown } from 'lucide-react';
+import { Send, CheckCircle2, Clock, ChevronDown } from 'lucide-react';
 import { InlineCountdown } from './SessionTimer';
+import CartoonAvatar from './CartoonAvatar';
+import {
+  deduplicateMembers,
+  normalizeName,
+  normalizeWhatsapp,
+} from '../utils/helpers';
 
 interface Member {
   id: string;
@@ -42,7 +48,7 @@ export default function UserQuickSubmitCard({
   timeLeft = 0,
   formatTime,
   onSubmit,
-  isAdmin = false
+  isAdmin = false,
 }: UserQuickSubmitCardProps) {
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [lead, setLead] = useState<string>('0');
@@ -52,12 +58,16 @@ export default function UserQuickSubmitCard({
   const [submitting, setSubmitting] = useState(false);
 
   const eligibleMembers = useMemo(
-    () => members.filter(m => m.id && (m.type === 'leader' || m.type === 'trainer')),
-    [members]
+    () =>
+      deduplicateMembers(
+        members.filter((m) => m.id && (m.type === 'leader' || m.type === 'trainer')),
+        results
+      ),
+    [members, results]
   );
 
   const fallbackMemberId = useMemo(() => {
-    const cleanWa = (currentAuthUser?.whatsapp || '').replace(/\s+/g, '');
+    const cleanWa = normalizeWhatsapp(currentAuthUser?.whatsapp);
     return cleanWa ? `member_${cleanWa}` : '';
   }, [currentAuthUser?.whatsapp]);
 
@@ -68,12 +78,12 @@ export default function UserQuickSubmitCard({
     }
 
     if (currentAuthUser) {
-      const cleanWa = (currentAuthUser.whatsapp || '').replace(/\s+/g, '');
-      const cleanName = (currentAuthUser.fullName || '').trim().toLowerCase();
+      const cleanWa = normalizeWhatsapp(currentAuthUser.whatsapp);
+      const cleanName = normalizeName(currentAuthUser.fullName || '');
       const found = eligibleMembers.find(
-        m =>
-          (cleanWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanWa) ||
-          (cleanName && m.name.trim().toLowerCase() === cleanName)
+        (m) =>
+          (cleanWa && normalizeWhatsapp(m.whatsapp) === cleanWa) ||
+          (cleanName && normalizeName(m.name) === cleanName)
       );
       if (found?.id) {
         setSelectedMemberId(found.id);
@@ -85,12 +95,19 @@ export default function UserQuickSubmitCard({
       }
     }
 
-    if (eligibleMembers.length > 0 && (!selectedMemberId || !eligibleMembers.some(m => m.id === selectedMemberId))) {
+    if (
+      eligibleMembers.length > 0 &&
+      (!selectedMemberId || !eligibleMembers.some((m) => m.id === selectedMemberId))
+    ) {
       setSelectedMemberId(eligibleMembers[0].id);
     }
   }, [myMember, currentAuthUser, eligibleMembers, selectedMemberId, isAdmin, fallbackMemberId]);
 
   const effectiveMemberId = selectedMemberId || myMember?.id || fallbackMemberId;
+  const activeMember = useMemo(
+    () => eligibleMembers.find((m) => m.id === effectiveMemberId) || myMember,
+    [eligibleMembers, effectiveMemberId, myMember]
+  );
 
   const currentResult = effectiveMemberId ? results[effectiveMemberId] : undefined;
 
@@ -135,44 +152,52 @@ export default function UserQuickSubmitCard({
     }
   };
 
+  const displayName = currentAuthUser?.fullName || activeMember?.name || 'Member Account';
+  const displayAvatar = currentAuthUser?.profilePic || activeMember?.profilePic;
+  const displayRole = currentAuthUser?.position || (activeMember?.type === 'trainer' ? 'Team Trainer' : 'Team Leader');
+
   return (
-    <div className="fintech-card p-5 sm:p-6 mb-5">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-[#E5E7EB]">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#0B4F9C] flex items-center justify-center text-white shrink-0">
-            <Send size={18} strokeWidth={2} />
+    <section
+      aria-label="Daily Report Submission"
+      className="bg-white border border-[#E5E7EB] rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden"
+    >
+      {/* Header Band */}
+      <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-full overflow-hidden bg-white border border-[#D1D5DB] shrink-0">
+            <CartoonAvatar src={displayAvatar} name={displayName} />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight">
-                Today&apos;s Report Submission
-              </h3>
-              {isSubmitted && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#047857]">
-                  <CheckSquare size={13} /> Submitted
+            <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight truncate">
+              Daily Report Submission
+            </h2>
+            <div className="flex items-center gap-1.5 text-xs text-[#64748B] truncate mt-0.5">
+              <span className="font-medium text-[#334155] truncate">{displayName}</span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{displayRole}</span>
+              <span aria-hidden="true">·</span>
+              {isSubmitted ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-[#047857]">
+                  <CheckCircle2 size={12} /> Submitted
                 </span>
+              ) : (
+                <span className="font-medium text-[#B45309]">Pending</span>
               )}
             </div>
-            <p className="text-xs text-[#64748B] truncate mt-0.5">
-              {currentAuthUser?.fullName
-                ? `${currentAuthUser.fullName} · ${currentAuthUser.position || 'Member'}`
-                : 'Quick Result Submission'}
-            </p>
           </div>
         </div>
 
-        {/* Live Timer */}
+        {/* Window Status / Live Countdown */}
         <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
           {isTimerActive ? (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EEF5FF] border border-[#D6E6FF] text-[#0B4F9C]">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-[#D6E6FF] text-[#0B4F9C]">
               <Clock size={14} strokeWidth={2} />
-              <span className="text-xs font-semibold">Time Left:</span>
+              <span className="text-xs font-medium text-[#475569]">Time Left</span>
               {timerEndTime > 0 ? (
                 <InlineCountdown
                   timerActive={isTimerActive}
                   timerEndTime={timerEndTime}
-                  className="font-bold text-sm text-[#0B4F9C]"
+                  className="font-bold font-mono tabular-nums text-sm text-[#0B4F9C]"
                 />
               ) : (
                 <span className="font-mono tabular-nums font-bold text-sm text-[#0B4F9C]">
@@ -181,7 +206,7 @@ export default function UserQuickSubmitCard({
               )}
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F4F6F9] border border-[#E5E7EB] text-[#64748B] text-xs font-semibold">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#64748B] text-xs font-medium">
               <Clock size={14} />
               <span>Submission Closed</span>
             </div>
@@ -189,38 +214,48 @@ export default function UserQuickSubmitCard({
         </div>
       </div>
 
-      {/* Member selector only when admin and eligible members exist */}
-      {isAdmin && eligibleMembers.length > 0 && (
-        <div className="mb-4">
-          <label className="text-xs text-[#334155] font-semibold block mb-1.5">
-            Select Member Account
-          </label>
-          <div className="relative">
-            <select
-              value={effectiveMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
-              className="w-full fintech-input rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] appearance-none pr-9 cursor-pointer"
+      {/* Form Content */}
+      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        {isAdmin && eligibleMembers.length > 0 && (
+          <div>
+            <label
+              htmlFor="quick-submit-member-select"
+              className="text-xs text-[#475569] font-semibold block mb-1.5"
             >
-              {eligibleMembers.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.type === 'leader' ? 'Team Leader' : 'Trainer'})
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+              Submit On Behalf Of
+            </label>
+            <div className="relative">
+              <select
+                id="quick-submit-member-select"
+                value={effectiveMemberId}
+                onChange={(e) => setSelectedMemberId(e.target.value)}
+                className="w-full fintech-input rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] appearance-none pr-9 cursor-pointer min-h-[44px]"
+              >
+                {eligibleMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.type === 'leader' ? 'Team Leader' : 'Trainer'})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none"
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Inputs Form */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        {/* Structured Metric Inputs */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] sm:text-xs text-[#334155] font-semibold flex items-center gap-1.5">
-              <Send size={12} className="text-[#0B4F9C]" />
-              <span>Total Lead</span>
+            <label
+              htmlFor="quick-lead-input"
+              className="text-xs text-[#475569] font-semibold truncate"
+            >
+              Total Lead
             </label>
             <input
+              id="quick-lead-input"
               type="number"
               min="0"
               value={lead}
@@ -228,16 +263,19 @@ export default function UserQuickSubmitCard({
               onFocus={handleInputFocus}
               placeholder="0"
               disabled={!isTimerActive}
-              className="w-full fintech-input rounded-xl px-2 sm:px-3 py-3 text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-50"
+              className="w-full h-12 rounded-xl bg-[#F8FAFC] border border-[#D1D5DB] focus:bg-white focus:border-[#0B4F9C] focus:ring-2 focus:ring-[#0B4F9C]/15 outline-none px-2 sm:px-3 text-lg sm:text-xl font-bold font-mono tabular-nums text-[#0F172A] text-center transition-colors disabled:opacity-50"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] sm:text-xs text-[#047857] font-semibold flex items-center gap-1.5">
-              <CheckCircle2 size={12} className="text-[#047857]" />
-              <span>Convert</span>
+            <label
+              htmlFor="quick-convert-input"
+              className="text-xs text-[#047857] font-semibold truncate"
+            >
+              Convert
             </label>
             <input
+              id="quick-convert-input"
               type="number"
               min="0"
               value={convert}
@@ -245,16 +283,19 @@ export default function UserQuickSubmitCard({
               onFocus={handleInputFocus}
               placeholder="0"
               disabled={!isTimerActive}
-              className="w-full fintech-input rounded-xl px-2 sm:px-3 py-3 text-base sm:text-lg font-bold font-mono tabular-nums text-[#047857] text-center bg-[#ECFDF5]/40 border-[#A7F3D0] disabled:opacity-50"
+              className="w-full h-12 rounded-xl bg-[#ECFDF5]/45 border border-[#A7F3D0] focus:bg-white focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 outline-none px-2 sm:px-3 text-lg sm:text-xl font-bold font-mono tabular-nums text-[#047857] text-center transition-colors disabled:opacity-50"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] sm:text-xs text-[#334155] font-semibold flex items-center gap-1.5">
-              <User size={12} className="text-[#FF6B00]" />
-              <span>Personal</span>
+            <label
+              htmlFor="quick-personal-input"
+              className="text-xs text-[#475569] font-semibold truncate"
+            >
+              Personal Lead
             </label>
             <input
+              id="quick-personal-input"
               type="number"
               min="0"
               value={personalLead}
@@ -262,45 +303,54 @@ export default function UserQuickSubmitCard({
               onFocus={handleInputFocus}
               placeholder="0"
               disabled={!isTimerActive}
-              className="w-full fintech-input rounded-xl px-2 sm:px-3 py-3 text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-50"
+              className="w-full h-12 rounded-xl bg-[#F8FAFC] border border-[#D1D5DB] focus:bg-white focus:border-[#0B4F9C] focus:ring-2 focus:ring-[#0B4F9C]/15 outline-none px-2 sm:px-3 text-lg sm:text-xl font-bold font-mono tabular-nums text-[#0F172A] text-center transition-colors disabled:opacity-50"
             />
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className={`w-full py-3.5 rounded-xl font-bold text-white text-sm transition-colors flex items-center justify-center gap-2 ${
-            !canSubmit
-              ? 'bg-[#94A3B8] cursor-not-allowed opacity-70'
-              : isSubmitted
-                ? 'bg-[#0B4F9C] hover:bg-[#094182] cursor-pointer'
-                : 'bg-[#047857] hover:bg-[#065F46] cursor-pointer'
-          }`}
-        >
-          {submitting ? (
-            <span>Submitting...</span>
-          ) : !isTimerActive ? (
-            <span>Submission Window Closed</span>
-          ) : isSubmitted ? (
-            <>
-              <CheckSquare size={16} />
-              <span>Update Report</span>
-            </>
-          ) : (
-            <>
-              <Send size={16} />
-              <span>Submit Report</span>
-            </>
-          )}
-        </button>
+        {/* Action Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <div className="text-xs text-[#64748B]">
+            {isSubmitted && isTimerActive ? (
+              <span className="text-[#047857] font-medium">
+                Report recorded for today&apos;s session. You may update figures before the timer expires.
+              </span>
+            ) : !isTimerActive ? (
+              <span>Reporting is locked until the Admin opens the submission timer.</span>
+            ) : (
+              <span>Enter today&apos;s verified numbers and submit before the timer ends.</span>
+            )}
+          </div>
 
-        {isSubmitted && isTimerActive && (
-          <p className="text-center text-xs text-[#047857] font-semibold">
-            You have already submitted today&apos;s report. You can update it before the timer ends.
-          </p>
-        )}
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className={`min-h-[44px] px-6 py-2.5 rounded-xl font-bold text-white text-sm transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+              !canSubmit
+                ? 'bg-[#94A3B8] cursor-not-allowed opacity-70'
+                : isSubmitted
+                  ? 'bg-[#0B4F9C] hover:bg-[#094182] cursor-pointer'
+                  : 'bg-[#047857] hover:bg-[#065F46] cursor-pointer'
+            }`}
+          >
+            {submitting ? (
+              <span>Submitting...</span>
+            ) : !isTimerActive ? (
+              <span>Window Closed</span>
+            ) : isSubmitted ? (
+              <>
+                <CheckCircle2 size={16} />
+                <span>Update Report</span>
+              </>
+            ) : (
+              <>
+                <Send size={15} />
+                <span>Submit Report</span>
+              </>
+            )}
+          </button>
+        </div>
       </form>
-    </div>
+    </section>
   );
 }

@@ -103,6 +103,8 @@ export interface RankingMember {
   name: string;
   score: number;
   leads?: number;
+  whatsapp?: string;
+  profilePic?: string;
   createdAt: any;
 }
 
@@ -138,7 +140,7 @@ export interface UserRegistration {
   id?: string;
   fullName: string;
   whatsapp: string;
-  position: 'Team Leader' | 'Team Trainer' | 'STL' | 'Teacher' | 'Counsellor';
+  position: 'Team Leader' | 'Team Trainer' | 'STL' | 'Senior Team Leader' | 'Teacher' | 'Counsellor';
   password: string;
   teamLeader?: string;
   vacancy?: string;
@@ -146,6 +148,8 @@ export interface UserRegistration {
   createdAt: any;
   profilePic?: string;
   memberId?: string;
+  biometricEnabled?: boolean;
+  biometricToken?: string;
 }
 
 export interface SocialLinks {

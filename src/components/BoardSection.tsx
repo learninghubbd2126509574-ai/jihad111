@@ -1,16 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Send,
   CheckCircle2,
-  UserCircle,
   Pencil,
   X,
   AlertTriangle,
-  Wallet
+  Wallet,
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { Member, Result, UserRegistration } from '../types';
-import { formatMemberName } from '../utils/helpers';
+import { formatMemberName, normalizeName, normalizeWhatsapp } from '../utils/helpers';
 
 export interface BoardProps {
   title: string;
@@ -28,6 +26,8 @@ export interface BoardProps {
   currentAuthUser?: UserRegistration | null;
 }
 
+type StatusFilter = 'all' | 'submitted' | 'pending';
+
 export const Board: React.FC<BoardProps> = ({
   title,
   icon,
@@ -41,52 +41,106 @@ export const Board: React.FC<BoardProps> = ({
   currentMemberId,
   computeUserSubmissionStats,
   onUpdateTarget,
-  currentAuthUser
+  currentAuthUser,
 }) => {
+  const [filter, setFilter] = useState<StatusFilter>('all');
+
+  const submittedCount = useMemo(
+    () => members.filter((m) => results[m.id]?.submitted).length,
+    [members, results]
+  );
+
+  const filteredMembers = useMemo(() => {
+    if (filter === 'submitted') return members.filter((m) => results[m.id]?.submitted);
+    if (filter === 'pending') return members.filter((m) => !results[m.id]?.submitted);
+    return members;
+  }, [members, results, filter]);
+
   return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between gap-3 mb-4 pb-2.5 border-b border-[#E5E7EB]">
+    <section aria-label={title} className="space-y-3.5">
+      {/* Clean Header with Segmented Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2.5 border-b border-[#E5E7EB]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 ${
-              accentColor === 'gold' ? 'bg-[#0B4F9C]' : 'bg-[#047857]'
+          <span
+            className={`shrink-0 ${
+              accentColor === 'gold' ? 'text-[#0B4F9C]' : 'text-[#047857]'
             }`}
           >
             {icon}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight truncate">
+              {title}
+            </h2>
+            <p className="text-xs text-[#64748B] font-mono tabular-nums mt-0.5">
+              {submittedCount} of {members.length} Submitted
+            </p>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-[#0F172A] truncate">{title}</h2>
         </div>
-        <span className="text-xs font-semibold text-[#64748B] font-mono tabular-nums whitespace-nowrap shrink-0">
-          {members.length} {members.length === 1 ? 'Member' : 'Members'}
-        </span>
-      </div>
 
-      <div className="space-y-3">
-        {members.length === 0 ? (
-          <div className="fintech-card text-center text-[#64748B] py-10 text-sm font-medium">
-            No members added yet
+        {/* Interactive Filter Segmented Control */}
+        {members.length > 0 && (
+          <div
+            role="group"
+            aria-label={`Filter ${title}`}
+            className="inline-flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-xl self-start sm:self-auto shrink-0"
+          >
+            {(
+              [
+                { id: 'all', label: `All (${members.length})` },
+                { id: 'submitted', label: `Submitted (${submittedCount})` },
+                { id: 'pending', label: `Pending (${Math.max(0, members.length - submittedCount)})` },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(opt.id)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  filter === opt.id
+                    ? 'bg-[#0B4F9C] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-        ) : (
-          members.map((m: Member, i: number) => (
-            <MemberCard
-              key={m.id}
-              member={m}
-              result={results[m.id]}
-              timerActive={timerActive}
-              onSubmit={onSubmit}
-              accentColor={accentColor}
-              rank={i + 1}
-              approvedUsers={approvedUsers}
-              isAdmin={isAdmin}
-              isMe={m.id === currentMemberId}
-              computeUserSubmissionStats={computeUserSubmissionStats}
-              onUpdateTarget={onUpdateTarget}
-              currentAuthUser={currentAuthUser}
-            />
-          ))
         )}
       </div>
-    </div>
+
+      {/* Member Cards */}
+      <div className="space-y-3">
+        {filteredMembers.length === 0 ? (
+          <div className="bg-white border border-[#E5E7EB] rounded-2xl text-center text-[#64748B] py-10 text-sm font-medium">
+            {members.length === 0
+              ? 'No members added yet'
+              : `No ${filter === 'submitted' ? 'submitted' : 'pending'} members found`}
+          </div>
+        ) : (
+          filteredMembers.map((m: Member) => {
+            const rankIdx = members.findIndex((orig) => orig.id === m.id);
+            return (
+              <MemberCard
+                key={m.id}
+                member={m}
+                result={results[m.id]}
+                timerActive={timerActive}
+                onSubmit={onSubmit}
+                accentColor={accentColor}
+                rank={rankIdx >= 0 ? rankIdx + 1 : 1}
+                approvedUsers={approvedUsers}
+                isAdmin={isAdmin}
+                isMe={m.id === currentMemberId}
+                computeUserSubmissionStats={computeUserSubmissionStats}
+                onUpdateTarget={onUpdateTarget}
+                currentAuthUser={currentAuthUser}
+              />
+            );
+          })
+        )}
+      </div>
+    </section>
   );
 };
 
@@ -117,7 +171,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   isMe,
   computeUserSubmissionStats,
   onUpdateTarget,
-  currentAuthUser
+  currentAuthUser,
 }) => {
   const [lead, setLead] = useState<string>('');
   const [convert, setConvert] = useState<string>('');
@@ -147,19 +201,23 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   };
 
   const status = result?.submitted ? getPerformanceLabel(result.convert) : null;
+  const memberWa = normalizeWhatsapp(member.whatsapp);
+  const memberCleanName = normalizeName(member.name);
   const matchedUser = approvedUsers?.find(
-    u =>
-      (member.whatsapp && u.whatsapp && member.whatsapp.replace(/\s+/g, '') === u.whatsapp.replace(/\s+/g, '')) ||
-      u.fullName.trim().toLowerCase() === member.name.trim().toLowerCase()
+    (u) =>
+      (memberWa && normalizeWhatsapp(u.whatsapp) === memberWa) ||
+      (memberCleanName && normalizeName(u.fullName) === memberCleanName)
   );
 
+  const authWa = normalizeWhatsapp(currentAuthUser?.whatsapp);
+  const authCleanName = normalizeName(currentAuthUser?.fullName || '');
+  const matchedWa = normalizeWhatsapp(matchedUser?.whatsapp);
   const isActuallyMe = Boolean(
     isMe ||
-    (currentAuthUser && (
-      (member.whatsapp && currentAuthUser.whatsapp && member.whatsapp.replace(/\s+/g, '') === currentAuthUser.whatsapp.replace(/\s+/g, '')) ||
-      (matchedUser?.whatsapp && currentAuthUser.whatsapp && matchedUser.whatsapp.replace(/\s+/g, '') === currentAuthUser.whatsapp.replace(/\s+/g, '')) ||
-      (currentAuthUser.fullName && member.name && currentAuthUser.fullName.trim().toLowerCase() === member.name.trim().toLowerCase())
-    ))
+      (currentAuthUser &&
+        ((memberWa && authWa && memberWa === authWa) ||
+          (matchedWa && authWa && matchedWa === authWa) ||
+          (authCleanName && memberCleanName && authCleanName === memberCleanName)))
   );
 
   const subStats = computeUserSubmissionStats
@@ -167,45 +225,48 @@ export const MemberCard: React.FC<MemberCardProps> = ({
     : null;
 
   const targetConvert = member.target || 0;
-  const totalConverts = (member as any).score !== undefined ? (member as any).score : (result?.convert || 0);
+  const totalConverts =
+    (member as any).score !== undefined ? (member as any).score : result?.convert || 0;
   const hasTarget = targetConvert > 0;
   const rawRatio = hasTarget ? Math.round((totalConverts / targetConvert) * 100) : 0;
   const progressRatio = hasTarget ? Math.min(rawRatio, 100) : 0;
 
-  const targetBarClass = rawRatio >= 80
-    ? 'bg-[#047857]'
-    : rawRatio >= 40
-      ? 'bg-[#0B4F9C]'
-      : 'bg-[#D97706]';
+  const targetBarClass =
+    rawRatio >= 80 ? 'bg-[#047857]' : rawRatio >= 40 ? 'bg-[#0B4F9C]' : 'bg-[#D97706]';
 
-  const targetTextClass = rawRatio >= 80
-    ? 'text-[#047857]'
-    : rawRatio >= 40
-      ? 'text-[#0B4F9C]'
-      : 'text-[#B45309]';
+  const targetTextClass =
+    rawRatio >= 80
+      ? 'text-[#047857]'
+      : rawRatio >= 40
+        ? 'text-[#0B4F9C]'
+        : 'text-[#B45309]';
 
   return (
     <div
-      className={`fintech-card overflow-hidden transition-colors ${
-        result?.submitted ? 'border-[#A7F3D0]' : ''
+      className={`bg-white rounded-2xl border overflow-hidden transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+        result?.submitted ? 'border-[#A7F3D0]' : 'border-[#E5E7EB]'
       }`}
     >
-      <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* Left: Portrait, Name, Metadata, Target */}
         <div className="flex items-start gap-3.5 flex-1 min-w-0">
-          <div className="w-11 h-11 rounded-full flex items-center justify-center relative overflow-hidden shrink-0 bg-[#F4F6F9] border border-[#E5E7EB]">
+          <div className="w-11 h-11 rounded-full overflow-hidden shrink-0 bg-[#F4F6F9] border border-[#E5E7EB]">
             <CartoonAvatar
               src={(member as any).profilePic || matchedUser?.profilePic}
               name={member.name}
             />
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-bold text-base text-[#0F172A] truncate">
+                <span className="font-mono tabular-nums text-xs text-[#64748B] mr-1.5">
+                  {String(rank).padStart(2, '0')}
+                </span>
                 {formatMemberName(member.name, accentColor === 'gold' ? 'leader' : 'trainer')}
               </h3>
               <span
-                className={`text-xs font-bold font-mono tabular-nums ${
+                className={`text-xs font-bold font-mono tabular-nums whitespace-nowrap ${
                   accentColor === 'gold' ? 'text-[#0B4F9C]' : 'text-[#047857]'
                 }`}
               >
@@ -213,28 +274,42 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               </span>
             </div>
 
-            {/* Unboxed metadata row */}
-            <div className="text-xs text-[#64748B] mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono tabular-nums font-semibold text-[#334155]">#{rank}</span>
-              {result?.submitted && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#047857] font-semibold">Submitted</span>
-                </>
+            {/* Clean Unboxed Status & Fine Metadata */}
+            <div className="text-xs text-[#64748B] flex items-center gap-1.5 flex-wrap">
+              {result?.submitted ? (
+                <span className="inline-flex items-center gap-1 text-[#047857] font-semibold">
+                  <CheckCircle2 size={12} /> Submitted
+                </span>
+              ) : (
+                <span className="font-medium text-[#64748B]">Not submitted yet</span>
               )}
+
               {status && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className={`font-semibold ${status.textClass}`}>{status.label}</span>
                 </>
               )}
+
+              {(isAdmin || isActuallyMe) && subStats && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#DC2626] font-mono tabular-nums font-medium">
+                    <AlertTriangle size={11} /> {subStats.missedDays} Missed
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#B45309] font-mono tabular-nums font-medium">
+                    <Wallet size={11} /> ৳{subStats.totalFine}
+                  </span>
+                </>
+              )}
             </div>
 
-            {/* Target Progress Bar */}
-            <div className="mt-2.5 pt-2 border-t border-[#F1F5F9] max-w-sm">
+            {/* Target Progress Row */}
+            <div className="pt-1 max-w-sm">
               <div className="flex items-center justify-between gap-2 text-xs mb-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-semibold text-[#334155]">Target:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[#64748B] font-medium">Target</span>
                   {hasTarget ? (
                     <span className={`font-mono tabular-nums font-bold ${targetTextClass}`}>
                       {totalConverts}/{targetConvert} ({rawRatio}%)
@@ -251,9 +326,9 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                       setTargetInput(member.target?.toString() || '');
                       setIsEditingTarget(true);
                     }}
-                    className="text-[11px] text-[#0B4F9C] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-[#0B4F9C] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                   >
-                    <Pencil size={10} /> Set Target
+                    <Pencil size={11} /> Set Target
                   </button>
                 )}
               </div>
@@ -287,102 +362,92 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                       }
                       setIsEditingTarget(false);
                     }}
-                    className="px-2.5 py-1 text-xs font-bold bg-[#0B4F9C] text-white rounded-lg hover:bg-[#094182] transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-bold bg-[#0B4F9C] text-white rounded-lg hover:bg-[#094182] transition-colors cursor-pointer"
                   >
                     Save
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsEditingTarget(false)}
-                    className="px-2 py-1 text-xs font-semibold bg-white border border-[#E5E7EB] text-[#64748B] rounded-lg hover:text-[#0F172A] cursor-pointer"
+                    aria-label="Cancel target edit"
+                    className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E5E7EB] text-[#64748B] rounded-lg hover:text-[#0F172A] cursor-pointer"
                   >
-                    ✕
+                    <X size={13} />
                   </button>
                 </div>
               )}
             </div>
-
-            {/* Missed & Fine Summary (Only Admin or Self) */}
-            {(isAdmin || isActuallyMe) && subStats && (
-              <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1 text-[#DC2626] font-mono tabular-nums">
-                  <AlertTriangle size={12} /> Missed: {subStats.missedDays} {subStats.missedDays === 1 ? 'Day' : 'Days'}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[#B45309] font-mono tabular-nums">
-                  <Wallet size={12} /> Fine: ৳{subStats.totalFine}
-                </span>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Submission Display or Inputs */}
+        {/* Right: Single Hairline Ledger Bar OR Inputs */}
         {result?.submitted && !isEditing ? (
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="grid grid-cols-3 gap-2 flex-1 sm:flex-none">
-              <div className="bg-[#EEF5FF] border border-[#D6E6FF] px-3 py-2 rounded-xl text-center">
-                <span className="flex items-center justify-center gap-1 text-[10px] font-semibold text-[#0B4F9C]">
-                  <Send size={10} /> Lead
+            <div className="grid grid-cols-3 divide-x divide-[#E5E7EB] bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl flex-1 sm:flex-none overflow-hidden">
+              <div className="px-3.5 py-2 text-center min-w-[68px]">
+                <span className="block text-[11px] font-medium text-[#64748B]">Lead</span>
+                <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A]">
+                  {result.lead}
                 </span>
-                <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A]">{result.lead}</span>
               </div>
-              <div className="bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 rounded-xl text-center">
-                <span className="flex items-center justify-center gap-1 text-[10px] font-semibold text-[#047857]">
-                  <CheckCircle2 size={10} /> Convert
+              <div className="px-3.5 py-2 text-center bg-[#ECFDF5]/60 min-w-[74px]">
+                <span className="block text-[11px] font-medium text-[#047857]">Convert</span>
+                <span className="text-sm font-bold font-mono tabular-nums text-[#047857]">
+                  {result.convert}
                 </span>
-                <span className="text-sm font-bold font-mono tabular-nums text-[#047857]">{result.convert}</span>
               </div>
-              <div className="bg-[#F4F6F9] border border-[#E5E7EB] px-3 py-2 rounded-xl text-center">
-                <span className="flex items-center justify-center gap-1 text-[10px] font-semibold text-[#64748B]">
-                  <UserCircle size={10} /> Personal
+              <div className="px-3.5 py-2 text-center min-w-[72px]">
+                <span className="block text-[11px] font-medium text-[#64748B]">Personal</span>
+                <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A]">
+                  {result.personalLead}
                 </span>
-                <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A]">{result.personalLead}</span>
               </div>
             </div>
+
             {timerActive && (isAdmin || isActuallyMe) && (
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
                 aria-label="Edit submission"
-                className="p-2.5 rounded-xl bg-[#F4F6F9] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#334155] hover:text-[#0B4F9C] transition-colors cursor-pointer"
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F8FAFC] hover:bg-[#EEF5FF] border border-[#E5E7EB] hover:border-[#D6E6FF] text-[#475569] hover:text-[#0B4F9C] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <Pencil size={16} />
               </button>
             )}
           </div>
-        ) : (isAdmin || isActuallyMe) ? (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 w-full sm:w-auto shrink-0">
+        ) : isAdmin || isActuallyMe ? (
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 w-full lg:w-auto shrink-0">
             <div className="grid grid-cols-3 gap-2 flex-1">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[#64748B] font-semibold ml-0.5">Lead</label>
+                <label className="text-[11px] text-[#64748B] font-semibold">Lead</label>
                 <input
                   type="number"
                   value={lead}
                   onChange={(e) => setLead(e.target.value)}
                   disabled={!timerActive}
-                  className="w-full sm:w-16 fintech-input rounded-xl px-2 py-2 text-sm font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-45"
+                  className="w-full sm:w-[70px] h-[42px] fintech-input rounded-xl px-2 text-sm font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-45"
                   placeholder="0"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[#047857] font-semibold ml-0.5">Convert</label>
+                <label className="text-[11px] text-[#047857] font-semibold">Convert</label>
                 <input
                   type="number"
                   value={convert}
                   onChange={(e) => setConvert(e.target.value)}
                   disabled={!timerActive}
-                  className="w-full sm:w-16 fintech-input rounded-xl px-2 py-2 text-sm font-bold font-mono tabular-nums text-[#047857] text-center disabled:opacity-45"
+                  className="w-full sm:w-[70px] h-[42px] bg-[#ECFDF5]/40 border border-[#A7F3D0] focus:bg-white focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 outline-none rounded-xl px-2 text-sm font-bold font-mono tabular-nums text-[#047857] text-center disabled:opacity-45"
                   placeholder="0"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[#64748B] font-semibold ml-0.5">Personal</label>
+                <label className="text-[11px] text-[#64748B] font-semibold">Personal</label>
                 <input
                   type="number"
                   value={personalLead}
                   onChange={(e) => setPersonalLead(e.target.value)}
                   disabled={!timerActive}
-                  className="w-full sm:w-16 fintech-input rounded-xl px-2 py-2 text-sm font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-45"
+                  className="w-full sm:w-[70px] h-[42px] fintech-input rounded-xl px-2 text-sm font-bold font-mono tabular-nums text-[#0F172A] text-center disabled:opacity-45"
                   placeholder="0"
                 />
               </div>
@@ -392,7 +457,8 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="px-3 py-2 rounded-xl bg-[#F4F6F9] border border-[#E5E7EB] text-[#64748B] hover:text-[#0F172A] text-xs font-semibold cursor-pointer"
+                  aria-label="Cancel edit"
+                  className="min-w-[42px] h-[42px] rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -400,25 +466,30 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onSubmit(member.id, parseInt(lead) || 0, parseInt(convert) || 0, parseInt(personalLead) || 0);
+                  onSubmit(
+                    member.id,
+                    parseInt(lead) || 0,
+                    parseInt(convert) || 0,
+                    parseInt(personalLead) || 0
+                  );
                   setIsEditing(false);
                 }}
                 disabled={!timerActive}
-                className="flex-1 sm:flex-none bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold py-2.5 px-5 rounded-xl text-xs transition-colors disabled:opacity-40 cursor-pointer"
+                className="flex-1 sm:flex-none h-[42px] bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold px-5 rounded-xl text-xs transition-colors disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 {isEditing ? 'Update' : 'Submit'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="text-xs text-[#94A3B8] px-2 font-medium shrink-0">
+          <div className="text-xs text-[#94A3B8] font-medium shrink-0">
             Assigned member only
           </div>
         )}
       </div>
 
       {!timerActive && !result?.submitted && (
-        <div className="bg-[#F8FAFC] border-t border-[#E5E7EB] py-1.5 text-center text-[11px] text-[#64748B] font-semibold">
+        <div className="bg-[#F8FAFC] border-t border-[#E5E7EB] px-4 py-1.5 text-right text-[11px] text-[#64748B] font-medium">
           Submission window is currently closed
         </div>
       )}

@@ -28,7 +28,13 @@ import {
 import RankingExportTemplate from './RankingExportTemplate';
 import CartoonAvatar from './CartoonAvatar';
 import { generateRankingPdf } from '../utils/exportRankingPdf';
-import { formatMemberName } from '../utils/helpers';
+import {
+  formatMemberName,
+  normalizeName,
+  normalizeWhatsapp,
+  deduplicateMembers,
+  deduplicateRankingMembers,
+} from '../utils/helpers';
 import {
   Application,
   AttendanceRecord,
@@ -806,16 +812,19 @@ export const SimpleAttendanceModal = ({
   isActive: boolean;
   attendanceRecords: any[];
 }) => {
-  const [selectedId, setSelectedId] = useState(members[0]?.id || '');
+  const dedupedMembers = React.useMemo(() => deduplicateMembers(members, undefined, false), [members]);
+  const [selectedId, setSelectedId] = useState(dedupedMembers[0]?.id || '');
   const [viewingRecords, setViewingRecords] = useState<{ name: string; logs: any[] } | null>(null);
   const [emptyNotice, setEmptyNotice] = useState('');
 
   React.useEffect(() => {
-    if (!selectedId && members.length > 0) setSelectedId(members[0].id);
-  }, [members, selectedId]);
+    if ((!selectedId || !dedupedMembers.some((m) => m.id === selectedId)) && dedupedMembers.length > 0) {
+      setSelectedId(dedupedMembers[0].id);
+    }
+  }, [dedupedMembers, selectedId]);
 
   const handleViewMemberHistory = () => {
-    const member = members.find((m) => m.id === selectedId);
+    const member = dedupedMembers.find((m) => m.id === selectedId);
     if (!member) return;
     const logs = attendanceRecords.filter((r) => r.memberId === member.id);
     if (logs.length === 0) {
@@ -861,7 +870,7 @@ export const SimpleAttendanceModal = ({
               }}
               className="w-full fintech-input rounded-xl px-3.5 py-2.5 text-xs font-semibold"
             >
-              {members.map((m) => (
+              {dedupedMembers.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
@@ -885,7 +894,7 @@ export const SimpleAttendanceModal = ({
               <button
                 type="button"
                 onClick={() => {
-                  const m = members.find((x) => x.id === selectedId);
+                  const m = dedupedMembers.find((x) => x.id === selectedId);
                   if (m) onConfirm(m.id, m.name);
                 }}
                 className="flex-1 py-2.5 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold cursor-pointer"
@@ -996,16 +1005,20 @@ export const RankingBoardModal = ({
   isActive: boolean;
 }) => {
   const findAvatar = (name: string) => {
-    const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const clean = normalizeName(name);
+    if (!clean) return undefined;
     const memberMatch = rosterMembers.find(
-      (m) => m.name?.trim().toLowerCase().replace(/\s+/g, ' ') === clean && (m as any).profilePic
+      (m) => normalizeName(m.name) === clean && (m as any).profilePic
     );
     if ((memberMatch as any)?.profilePic) return (memberMatch as any).profilePic as string;
     return approvedUsers.find(
-      (u) => u.fullName?.trim().toLowerCase().replace(/\s+/g, ' ') === clean
+      (u) => normalizeName(u.fullName) === clean
     )?.profilePic;
   };
-  const sortedMembers = [...members].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const dedupedMembers = React.useMemo(() => deduplicateRankingMembers(members), [members]);
+  const dedupedAllLeaders = React.useMemo(() => deduplicateRankingMembers(allLeaders), [allLeaders]);
+  const dedupedAllTrainers = React.useMemo(() => deduplicateRankingMembers(allTrainers), [allTrainers]);
+  const sortedMembers = [...dedupedMembers].sort((a, b) => (b.score || 0) - (a.score || 0));
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const exportRef = useRef<HTMLDivElement>(null);
@@ -1045,7 +1058,7 @@ export const RankingBoardModal = ({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-[#0F172A]">{title}</h3>
-              <p className="text-[11px] text-[#64748B]">Total Members: {members.length}</p>
+              <p className="text-[11px] text-[#64748B]">Total Members: {dedupedMembers.length}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1125,8 +1138,8 @@ export const RankingBoardModal = ({
         <div className="fixed -left-[9999px] top-0 pointer-events-none">
           <RankingExportTemplate
             ref={exportRef}
-            leaderRanking={allLeaders}
-            trainerRanking={allTrainers}
+            leaderRanking={dedupedAllLeaders}
+            trainerRanking={dedupedAllTrainers}
             customLogo={customLogo}
           />
         </div>
@@ -1157,29 +1170,33 @@ export const OverallStatsModal = ({
   const [exportStatus, setExportStatus] = useState('');
   const exportRef = useRef<HTMLDivElement>(null);
 
+  const dedupedLeaders = React.useMemo(() => deduplicateRankingMembers(leaders), [leaders]);
+  const dedupedTrainers = React.useMemo(() => deduplicateRankingMembers(trainers), [trainers]);
+
   const findAvatar = (name: string) => {
-    const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const clean = normalizeName(name);
+    if (!clean) return undefined;
     const memberMatch = rosterMembers.find(
-      (m) => m.name?.trim().toLowerCase().replace(/\s+/g, ' ') === clean && (m as any).profilePic
+      (m) => normalizeName(m.name) === clean && (m as any).profilePic
     );
     if ((memberMatch as any)?.profilePic) return (memberMatch as any).profilePic as string;
     return approvedUsers.find(
-      (u) => u.fullName?.trim().toLowerCase().replace(/\s+/g, ' ') === clean
+      (u) => normalizeName(u.fullName) === clean
     )?.profilePic;
   };
 
   const findTodayResult = (m: RankingMember): Result | undefined => {
     if (results[m.id]?.submitted) return results[m.id];
-    const cleanName = (m.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const wa = ((m as any).whatsapp || '').replace(/\s+/g, '');
+    const cleanName = normalizeName(m.name || '');
+    const wa = normalizeWhatsapp((m as any).whatsapp || '');
     if (wa) {
       if (results[wa]?.submitted) return results[wa];
       if (results[`member_${wa}`]?.submitted) return results[`member_${wa}`];
     }
     const rosterMatch = rosterMembers.find(
       (rm) =>
-        (wa && rm.whatsapp && rm.whatsapp.replace(/\s+/g, '') === wa) ||
-        (cleanName && rm.name?.trim().toLowerCase().replace(/\s+/g, ' ') === cleanName)
+        (wa && normalizeWhatsapp(rm.whatsapp) === wa) ||
+        (cleanName && normalizeName(rm.name) === cleanName)
     );
     if (rosterMatch && results[rosterMatch.id]?.submitted) {
       return results[rosterMatch.id];
@@ -1187,7 +1204,7 @@ export const OverallStatsModal = ({
     return results[m.id];
   };
 
-  const list = [...(tab === 'leaders' ? leaders : trainers)].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const list = [...(tab === 'leaders' ? dedupedLeaders : dedupedTrainers)].sort((a, b) => (b.score || 0) - (a.score || 0));
 
   const handleDownload = async () => {
     if (!exportRef.current) return;
@@ -1247,7 +1264,7 @@ export const OverallStatsModal = ({
                 tab === 'leaders' ? 'bg-white text-[#0B4F9C] shadow-xs' : 'text-[#64748B]'
               }`}
             >
-              Team Leaders ({leaders.length})
+              Team Leaders ({dedupedLeaders.length})
             </button>
             <button
               type="button"
@@ -1256,7 +1273,7 @@ export const OverallStatsModal = ({
                 tab === 'trainers' ? 'bg-white text-[#0B4F9C] shadow-xs' : 'text-[#64748B]'
               }`}
             >
-              Team Trainers ({trainers.length})
+              Team Trainers ({dedupedTrainers.length})
             </button>
           </div>
         </div>
@@ -1303,8 +1320,8 @@ export const OverallStatsModal = ({
         <div className="fixed -left-[9999px] top-0 pointer-events-none">
           <RankingExportTemplate
             ref={exportRef}
-            leaderRanking={leaders}
-            trainerRanking={trainers}
+            leaderRanking={dedupedLeaders}
+            trainerRanking={dedupedTrainers}
             customLogo={customLogo}
           />
         </div>

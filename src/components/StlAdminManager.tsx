@@ -9,6 +9,12 @@ import {
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { STLMember, Member, Result, RankingMember, formatStlDisplayName, resolveTLConvertData } from './StlWiseResultSection';
+import {
+  normalizeName,
+  normalizeWhatsapp,
+  deduplicateMembers,
+  deduplicateStlMembers,
+} from '../utils/helpers';
 
 interface StlAdminManagerProps {
   stlMembers: STLMember[];
@@ -40,40 +46,39 @@ export default function StlAdminManager({
   const [isAdding, setIsAdding] = useState(false);
   const [editingTargets, setEditingTargets] = useState<Record<string, string>>({});
 
-  const allStls = useMemo(() => {
-    const map = new Map<string, STLMember>();
-    stlMembers.forEach(s => {
-      map.set(s.name.trim().toLowerCase(), s);
-    });
+  const allStls = useMemo(
+    () => deduplicateStlMembers(stlMembers, registeredUsers),
+    [stlMembers, registeredUsers]
+  );
 
-    registeredUsers
-      .filter(u => u.position === 'STL' || u.position === 'Senior Team Leader')
-      .forEach(u => {
-        const key = u.fullName.trim().toLowerCase();
-        if (!map.has(key)) {
-          const matchedStl = stlMembers.find(s => s.name.trim().toLowerCase() === key);
-          map.set(key, {
-            id: `user-${u.whatsapp}`,
-            name: u.fullName,
-            assignedTLs: [],
-            whatsapp: u.whatsapp,
-            profilePic: u.profilePic,
-            target: matchedStl?.target || 0
-          });
-        }
-      });
-
-    return Array.from(map.values());
-  }, [stlMembers, registeredUsers]);
+  const dedupedTeamLeaders = useMemo(
+    () => deduplicateMembers(teamLeaders, results),
+    [teamLeaders, results]
+  );
 
   const tlLookup = useMemo(() => {
     const map = new Map<string, Member>();
-    teamLeaders.forEach(tl => {
+    dedupedTeamLeaders.forEach((tl) => {
       map.set(tl.id, tl);
-      map.set(tl.name.trim().toLowerCase(), tl);
+      const wa = normalizeWhatsapp(tl.whatsapp);
+      if (wa) map.set(`wa:${wa}`, tl);
+      const n = normalizeName(tl.name);
+      if (n) map.set(`name:${n}`, tl);
+    });
+    // Also map raw duplicate IDs to their canonical deduped member
+    teamLeaders.forEach((rawTl) => {
+      const wa = normalizeWhatsapp(rawTl.whatsapp);
+      const n = normalizeName(rawTl.name);
+      const canonical =
+        dedupedTeamLeaders.find((d) => d.id === rawTl.id) ||
+        (wa ? map.get(`wa:${wa}`) : undefined) ||
+        (n ? map.get(`name:${n}`) : undefined);
+      if (canonical) {
+        map.set(rawTl.id, canonical);
+      }
     });
     return map;
-  }, [teamLeaders]);
+  }, [dedupedTeamLeaders, teamLeaders]);
 
   const handleAddSTL = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,18 +164,26 @@ export default function StlAdminManager({
           allStls.map(stl => {
             const assignedIds = stl.assignedTLs || [];
             const assignedTLMembers: Member[] = [];
-            const seenIds = new Set<string>();
+            const seenNames = new Set<string>();
 
             assignedIds.forEach(idOrName => {
-              const member = tlLookup.get(idOrName) || tlLookup.get(idOrName.trim().toLowerCase());
-              if (member && !seenIds.has(member.id)) {
-                seenIds.add(member.id);
-                assignedTLMembers.push(member);
+              const wa = normalizeWhatsapp(idOrName.replace(/^(member_|user-)/, ''));
+              const n = normalizeName(idOrName);
+              const member =
+                tlLookup.get(idOrName) ||
+                (wa ? tlLookup.get(`wa:${wa}`) : undefined) ||
+                (n ? tlLookup.get(`name:${n}`) : undefined);
+              if (member) {
+                const key = normalizeName(member.name) || member.id;
+                if (!seenNames.has(key)) {
+                  seenNames.add(key);
+                  assignedTLMembers.push(member);
+                }
               }
             });
 
             const totalConverts = assignedTLMembers.reduce((sum, tl) => {
-              const data = resolveTLConvertData(tl.id, teamLeaders, leaderRanking, results, tl);
+              const data = resolveTLConvertData(tl.id, dedupedTeamLeaders, leaderRanking, results, tl);
               return sum + data.convert;
             }, 0);
 
@@ -270,7 +283,7 @@ export default function StlAdminManager({
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {assignedTLMembers.map(tl => {
-                        const conv = resolveTLConvertData(tl.id, teamLeaders, leaderRanking, results, tl).convert;
+                        const conv = resolveTLConvertData(tl.id, dedupedTeamLeaders, leaderRanking, results, tl).convert;
                         return (
                           <div
                             key={tl.id}

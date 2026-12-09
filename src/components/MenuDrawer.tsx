@@ -14,6 +14,8 @@ import {
   Calendar,
   Globe,
   Shield,
+  Fingerprint,
+  Download,
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { Config, UserRegistration } from '../types';
@@ -38,6 +40,10 @@ interface MenuDrawerProps {
   onOpenNotice: () => void;
   onOpenPicking: () => void;
   onOpenSocials: () => void;
+  onOpenSecurity: () => void;
+  onOpenInstallApps: () => void;
+  biometricEnabled?: boolean;
+  isAppStandalone?: boolean;
   onToggleStlAuth: () => void;
   onOpenAdmin: () => void;
   pendingCount?: number;
@@ -63,6 +69,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onOpenNotice,
   onOpenPicking,
   onOpenSocials,
+  onOpenSecurity,
+  onOpenInstallApps,
+  biometricEnabled = false,
+  isAppStandalone = false,
   onToggleStlAuth,
   onOpenAdmin,
   pendingCount = 0,
@@ -138,6 +148,20 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       sub: 'Daily picking schedule list',
       icon: <Calendar size={17} strokeWidth={1.75} />,
       onClick: onOpenPicking,
+      show: true,
+    },
+    {
+      label: 'Security',
+      sub: biometricEnabled ? 'Fingerprint Lock: Enabled' : 'Fingerprint Lock setup & control',
+      icon: <Fingerprint size={17} strokeWidth={1.75} />,
+      onClick: onOpenSecurity,
+      show: true,
+    },
+    {
+      label: 'Install Apps',
+      sub: isAppStandalone ? 'Installed on this device' : 'Download & install app on phone',
+      icon: <Download size={17} strokeWidth={1.75} />,
+      onClick: onOpenInstallApps,
       show: true,
     },
   ].filter((item) => item.show);

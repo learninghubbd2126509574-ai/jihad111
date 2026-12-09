@@ -65,7 +65,18 @@ import {
   UserBalance,
   UserRegistration,
 } from './types';
-import { compressImageFile, copyTextToClipboard, handleFirestoreError } from './utils/helpers';
+import {
+  compressImageFile,
+  copyTextToClipboard,
+  handleFirestoreError,
+  normalizeName,
+  normalizeWhatsapp,
+  isRawGeneratedId,
+  deduplicateMembers,
+  deduplicateRankingMembers,
+  deduplicateStlMembers,
+  deduplicateApprovedUsers,
+} from './utils/helpers';
 
 import { HeaderBar } from './components/HeaderBar';
 import { BottomNav, UserTabType } from './components/BottomNav';
@@ -76,7 +87,6 @@ import { AuthContainer } from './components/AuthContainer';
 import { Board } from './components/BoardSection';
 import UserQuickSubmitCard from './components/UserQuickSubmitCard';
 import StlWiseResultSection, {
-  normalizeName,
   resolveTLConvertData,
 } from './components/StlWiseResultSection';
 import {
@@ -87,7 +97,14 @@ import {
 import StlAssignmentModal from './components/StlAssignmentModal';
 import LoginPerformanceModal from './components/LoginPerformanceModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
+import { SecurityModal } from './components/SecurityModal';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import {
+  getBiometricBinding,
+  removeBiometricBinding,
+  setBiometricBindingEnabled,
+  verifyDeviceFingerprint,
+} from './utils/biometricAuth';
 import SubmissionFeedbackModal, {
   SubmissionFeedbackData,
 } from './components/SubmissionFeedbackModal';
@@ -245,10 +262,14 @@ export default function App() {
   const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const { isInstalled, isStandalone } = usePWAInstall();
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [forceInstallModal, setForceInstallModal] = useState(false);
+  const [showSecurityModal, setShowSecurityModal] = useState(false);
+  const [, setBiometricTick] = useState(0);
   const [pendingPerformanceModal, setPendingPerformanceModal] = useState(false);
   const wasLoggedInForInstallRef = useRef(false);
 
   const loadedCollectionsRef = useRef<Set<string>>(new Set());
+  const hasRunDbCleanupRef = useRef(false);
 
   const adminEmail = 'admin@gmail.com';
   const devEmail = 'learninghubbd2126509574@gmail.com';
@@ -554,7 +575,7 @@ export default function App() {
         console.warn('Failed to fetch all balances/logs:', err);
       }
     }
-  }, []);
+  }, [isAdmin, authenticatedUser]);
 
   const refreshAdminSecondaryData = useCallback(
     async (force = false) => {
@@ -608,14 +629,27 @@ export default function App() {
       try {
         const snap = await getDoc(doc(db, 'config', 'global'));
         if (active && snap.exists()) {
-          const data = snap.data() as Config;
+          let data = snap.data() as Config;
+          if (data.timerActive && data.timerEndTime > 0 && Date.now() >= data.timerEndTime) {
+            data = { ...data, timerActive: false, timerEndTime: 0 };
+            updateDoc(doc(db, 'config', 'global'), {
+              timerActive: false,
+              timerEndTime: 0,
+            }).catch(() => {});
+          }
           setConfig(data);
           writeCacheWithTTL('unity_cache_config', data);
         }
       } catch {
         try {
           const cacheSnap = await getDocFromCache(doc(db, 'config', 'global'));
-          if (active && cacheSnap.exists()) setConfig(cacheSnap.data() as Config);
+          if (active && cacheSnap.exists()) {
+            let cached = cacheSnap.data() as Config;
+            if (cached.timerActive && cached.timerEndTime > 0 && Date.now() >= cached.timerEndTime) {
+              cached = { ...cached, timerActive: false, timerEndTime: 0 };
+            }
+            setConfig(cached);
+          }
         } catch {}
       } finally {
         if (active) setIsConfigReady(true);
@@ -634,7 +668,18 @@ export default function App() {
       doc(db, 'config', 'global'),
       (snapshot) => {
         if (snapshot.exists()) {
-          const newConfig = snapshot.data() as Config;
+          let newConfig = snapshot.data() as Config;
+          if (
+            newConfig.timerActive &&
+            newConfig.timerEndTime > 0 &&
+            Date.now() >= newConfig.timerEndTime
+          ) {
+            newConfig = { ...newConfig, timerActive: false, timerEndTime: 0 };
+            updateDoc(doc(db, 'config', 'global'), {
+              timerActive: false,
+              timerEndTime: 0,
+            }).catch(() => {});
+          }
           writeCacheWithTTL('unity_cache_config', newConfig);
           setConfig((prev) => {
             if (
@@ -759,6 +804,368 @@ export default function App() {
     }
   }, [isAdmin, authenticatedUser, refreshApprovedUsers]);
 
+  // One-time Admin DB self-healing cleanup: deduplicates members/rankings/STLs and strips orphaned TL IDs
+  useEffect(() => {
+    if (!isAdmin || hasRunDbCleanupRef.current) return;
+    hasRunDbCleanupRef.current = true;
+
+    let cancelled = false;
+    const runCleanup = async () => {
+      try {
+        const [membersSnap, leaderRankSnap, trainerRankSnap, stlSnap, usersSnap, resultsSnap] =
+          await Promise.all([
+            getDocs(collection(db, 'members')),
+            getDocs(collection(db, 'leaderRanking')),
+            getDocs(collection(db, 'trainerRanking')),
+            getDocs(collection(db, 'stlMembers')),
+            getDocs(query(collection(db, 'registeredUsers'), where('status', '==', 'active'))),
+            getDocs(collection(db, 'results')),
+          ]);
+        if (cancelled) return;
+
+        const rawMembers: Member[] = [];
+        membersSnap.forEach((d) => rawMembers.push({ id: d.id, ...d.data() } as Member));
+
+        const rawLeaderRank: RankingMember[] = [];
+        leaderRankSnap.forEach((d) => rawLeaderRank.push({ id: d.id, ...d.data() } as RankingMember));
+
+        const rawTrainerRank: RankingMember[] = [];
+        trainerRankSnap.forEach((d) => rawTrainerRank.push({ id: d.id, ...d.data() } as RankingMember));
+
+        const rawStls: STLMember[] = [];
+        stlSnap.forEach((d) => rawStls.push({ id: d.id, ...d.data() } as STLMember));
+
+        const rawUsers: UserRegistration[] = [];
+        usersSnap.forEach((d) => rawUsers.push({ id: d.id, ...d.data() } as UserRegistration));
+
+        const rawResultsMap: Record<string, Result> = {};
+        resultsSnap.forEach((d) => {
+          const r = d.data() as Result;
+          rawResultsMap[r.memberId || d.id] = { id: d.id, ...r };
+        });
+
+        // Safety guard: never mutate if core snapshots are completely empty
+        if (rawMembers.length === 0 && rawStls.length === 0 && rawLeaderRank.length === 0) {
+          return;
+        }
+
+        const batch = writeBatch(db);
+        let ops = 0;
+
+        // 1. Deduplicate members per role bucket and track ID remapping
+        const canonicalMembers: Member[] = [];
+        const memberIdRemap = new Map<string, string>();
+        const memberGroups = new Map<string, Member[]>();
+
+        rawMembers.forEach((m) => {
+          if (!m.name || isRawGeneratedId(m.name)) {
+            batch.delete(doc(db, 'members', m.id));
+            ops++;
+            return;
+          }
+          const typeKey = (m.type || 'leader').toLowerCase().trim();
+          const waKey = normalizeWhatsapp(m.whatsapp);
+          const nameKey = normalizeName(m.name);
+
+          let matchedGroupKey: string | null = null;
+          for (const [gKey, items] of memberGroups.entries()) {
+            if (!gKey.startsWith(`${typeKey}::`)) continue;
+            const rep = items[0];
+            const repWa = normalizeWhatsapp(rep.whatsapp);
+            const repName = normalizeName(rep.name);
+            const waMatch = Boolean(waKey && repWa && waKey === repWa);
+            const nameMatch = Boolean(
+              nameKey && repName && nameKey === repName && (!waKey || !repWa || waKey === repWa)
+            );
+            if (waMatch || nameMatch) {
+              matchedGroupKey = gKey;
+              break;
+            }
+          }
+
+          if (matchedGroupKey) {
+            memberGroups.get(matchedGroupKey)!.push(m);
+          } else {
+            const newKey = `${typeKey}::${waKey || nameKey || m.id}`;
+            memberGroups.set(newKey, [m]);
+          }
+        });
+
+        for (const group of memberGroups.values()) {
+          const scoreRank = (m: Member) =>
+            (rawResultsMap[m.id]?.submitted ? 100 : 0) +
+            (normalizeWhatsapp(m.whatsapp) ? 20 : 0) +
+            ((m as any).profilePic ? 10 : 0) +
+            ((m.target || 0) > 0 ? 5 : 0) +
+            (!m.id.startsWith('member_') && !m.id.startsWith('user-') ? 2 : 0);
+
+          const sorted = [...group].sort((a, b) => scoreRank(b) - scoreRank(a));
+          const primary = { ...sorted[0] } as any;
+          canonicalMembers.push(primary);
+          memberIdRemap.set(primary.id, primary.id);
+
+          if (sorted.length > 1) {
+            let mergedWa = primary.whatsapp || '';
+            let mergedPic = primary.profilePic || '';
+            let mergedTarget = primary.target || 0;
+
+            for (let i = 1; i < sorted.length; i++) {
+              const dup = sorted[i] as any;
+              memberIdRemap.set(dup.id, primary.id);
+              if (!mergedWa && dup.whatsapp) mergedWa = dup.whatsapp;
+              if (!mergedPic && dup.profilePic) mergedPic = dup.profilePic;
+              if ((dup.target || 0) > mergedTarget) mergedTarget = dup.target;
+
+              // Preserve submitted today's result if primary lacks one
+              if (rawResultsMap[dup.id]?.submitted && !rawResultsMap[primary.id]?.submitted) {
+                batch.set(doc(db, 'results', primary.id), {
+                  ...rawResultsMap[dup.id],
+                  memberId: primary.id,
+                });
+                ops++;
+              }
+              batch.delete(doc(db, 'members', dup.id));
+              ops++;
+            }
+
+            if (
+              mergedWa !== (primary.whatsapp || '') ||
+              mergedPic !== (primary.profilePic || '') ||
+              mergedTarget !== (primary.target || 0)
+            ) {
+              batch.update(doc(db, 'members', primary.id), {
+                whatsapp: mergedWa,
+                profilePic: mergedPic,
+                target: mergedTarget,
+              });
+              ops++;
+            }
+          }
+        }
+
+        // 2. Deduplicate ranking collections
+        const cleanRankingCollection = (rawList: RankingMember[], collName: 'leaderRanking' | 'trainerRanking') => {
+          const groups: RankingMember[][] = [];
+          rawList.forEach((r) => {
+            if (!r.name || isRawGeneratedId(r.name)) {
+              batch.delete(doc(db, collName, r.id));
+              ops++;
+              return;
+            }
+            const waKey = normalizeWhatsapp(r.whatsapp);
+            const nameKey = normalizeName(r.name);
+            const match = groups.find((g) => {
+              const rep = g[0];
+              const repWa = normalizeWhatsapp(rep.whatsapp);
+              const repName = normalizeName(rep.name);
+              if (waKey && repWa && waKey === repWa) return true;
+              return Boolean(
+                nameKey && repName && nameKey === repName && (!waKey || !repWa || waKey === repWa)
+              );
+            });
+            if (match) match.push(r);
+            else groups.push([r]);
+          });
+
+          const kept: RankingMember[] = [];
+          groups.forEach((group) => {
+            const sorted = [...group].sort((a, b) => {
+              if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+              const waDiff = Number(Boolean(normalizeWhatsapp(b.whatsapp))) - Number(Boolean(normalizeWhatsapp(a.whatsapp)));
+              if (waDiff !== 0) return waDiff;
+              return (b.leads || 0) - (a.leads || 0);
+            });
+            const primary = { ...sorted[0] };
+            kept.push(primary);
+            if (sorted.length > 1) {
+              let bestScore = primary.score || 0;
+              let bestLeads = primary.leads || 0;
+              let bestWa = primary.whatsapp || '';
+              let bestPic = primary.profilePic || '';
+              for (let i = 1; i < sorted.length; i++) {
+                const dup = sorted[i];
+                if ((dup.score || 0) > bestScore) bestScore = dup.score || 0;
+                if ((dup.leads || 0) > bestLeads) bestLeads = dup.leads || 0;
+                if (!bestWa && dup.whatsapp) bestWa = dup.whatsapp;
+                if (!bestPic && dup.profilePic) bestPic = dup.profilePic;
+                batch.delete(doc(db, collName, dup.id));
+                ops++;
+              }
+              if (
+                bestScore !== (primary.score || 0) ||
+                bestLeads !== (primary.leads || 0) ||
+                bestWa !== (primary.whatsapp || '') ||
+                bestPic !== (primary.profilePic || '')
+              ) {
+                batch.update(doc(db, collName, primary.id), {
+                  score: bestScore,
+                  leads: bestLeads,
+                  whatsapp: bestWa,
+                  profilePic: bestPic,
+                });
+                ops++;
+              }
+            }
+          });
+          return kept;
+        };
+
+        const canonicalLeaderRank = cleanRankingCollection(rawLeaderRank, 'leaderRanking');
+        cleanRankingCollection(rawTrainerRank, 'trainerRanking');
+
+        // 3. Deduplicate STL members & strip orphaned TL IDs
+        const validLeaderMembers = canonicalMembers.filter(
+          (m) => (m.type || '').toLowerCase().trim() === 'leader' || (m.type || '').toLowerCase().trim() === 'team leader'
+        );
+        const rawLeaderNameWaById = new Map<string, { nameKey: string; waKey: string }>();
+        rawMembers.forEach((rm) => {
+          rawLeaderNameWaById.set(rm.id, {
+            nameKey: normalizeName(rm.name),
+            waKey: normalizeWhatsapp(rm.whatsapp),
+          });
+        });
+
+        const resolveValidTlRef = (ref: string): string | null => {
+          if (!ref || !ref.trim()) return null;
+          const remapped = memberIdRemap.get(ref) || ref;
+
+          const directMember = validLeaderMembers.find((m) => m.id === remapped);
+          if (directMember) return directMember.id;
+
+          const refInfo = rawLeaderNameWaById.get(ref);
+          const waFromRef = refInfo?.waKey || normalizeWhatsapp(ref.replace(/^(member_|user-)/, ''));
+          const nameFromRef = refInfo?.nameKey || (isRawGeneratedId(ref) ? '' : normalizeName(ref));
+
+          const memberMatch = validLeaderMembers.find(
+            (m) =>
+              (waFromRef && normalizeWhatsapp(m.whatsapp) === waFromRef) ||
+              (nameFromRef && normalizeName(m.name) === nameFromRef)
+          );
+          if (memberMatch) return memberMatch.id;
+
+          const rankMatch = canonicalLeaderRank.find(
+            (r) =>
+              !isRawGeneratedId(r.name) &&
+              (r.id === remapped ||
+                (waFromRef && normalizeWhatsapp(r.whatsapp) === waFromRef) ||
+                (nameFromRef && normalizeName(r.name) === nameFromRef))
+          );
+          if (rankMatch) return rankMatch.id;
+
+          const regLeader = rawUsers.find(
+            (u) =>
+              u.status !== 'blocked' &&
+              u.position === 'Team Leader' &&
+              ((waFromRef && normalizeWhatsapp(u.whatsapp) === waFromRef) ||
+                (nameFromRef && normalizeName(u.fullName) === nameFromRef))
+          );
+          if (regLeader) return `user-${regLeader.whatsapp}`;
+
+          return null;
+        };
+
+        const stlGroups: STLMember[][] = [];
+        rawStls.forEach((s) => {
+          if (!s.name || isRawGeneratedId(s.name)) {
+            batch.delete(doc(db, 'stlMembers', s.id));
+            ops++;
+            return;
+          }
+          const waKey = normalizeWhatsapp(s.whatsapp);
+          const nameKey = normalizeName(s.name);
+          const match = stlGroups.find((g) => {
+            const rep = g[0];
+            const repWa = normalizeWhatsapp(rep.whatsapp);
+            const repName = normalizeName(rep.name);
+            if (waKey && repWa && waKey === repWa) return true;
+            return Boolean(
+              nameKey && repName && nameKey === repName && (!waKey || !repWa || waKey === repWa)
+            );
+          });
+          if (match) match.push(s);
+          else stlGroups.push([s]);
+        });
+
+        stlGroups.forEach((group) => {
+          const sorted = [...group].sort((a, b) => {
+            const lenDiff = (b.assignedTLs?.length || 0) - (a.assignedTLs?.length || 0);
+            if (lenDiff !== 0) return lenDiff;
+            return (b.target || 0) - (a.target || 0);
+          });
+          const primary = sorted[0];
+          const combinedRawTLs: string[] = [];
+          let bestTarget = primary.target || 0;
+          let bestWa = primary.whatsapp || '';
+          let bestPic = primary.profilePic || '';
+
+          sorted.forEach((s, idx) => {
+            (s.assignedTLs || []).forEach((id) => combinedRawTLs.push(id));
+            if ((s.target || 0) > bestTarget) bestTarget = s.target || 0;
+            if (!bestWa && s.whatsapp) bestWa = s.whatsapp;
+            if (!bestPic && s.profilePic) bestPic = s.profilePic;
+            if (idx > 0) {
+              batch.delete(doc(db, 'stlMembers', s.id));
+              ops++;
+            }
+          });
+
+          const cleanedTLs: string[] = [];
+          const seenTlKeys = new Set<string>();
+          combinedRawTLs.forEach((rawRef) => {
+            const resolved = resolveValidTlRef(rawRef);
+            if (!resolved) return;
+            const matchedLeader = validLeaderMembers.find((m) => m.id === resolved);
+            const dedupeKey = matchedLeader
+              ? normalizeName(matchedLeader.name) || resolved
+              : resolved;
+            if (!seenTlKeys.has(dedupeKey)) {
+              seenTlKeys.add(dedupeKey);
+              cleanedTLs.push(resolved);
+            }
+          });
+
+          const origTLs = primary.assignedTLs || [];
+          const tlListChanged =
+            cleanedTLs.length !== origTLs.length ||
+            cleanedTLs.some((val, i) => val !== origTLs[i]);
+
+          if (
+            sorted.length > 1 ||
+            tlListChanged ||
+            bestTarget !== (primary.target || 0) ||
+            bestWa !== (primary.whatsapp || '') ||
+            bestPic !== (primary.profilePic || '')
+          ) {
+            batch.update(doc(db, 'stlMembers', primary.id), {
+              assignedTLs: cleanedTLs,
+              target: bestTarget,
+              whatsapp: bestWa,
+              profilePic: bestPic,
+            });
+            ops++;
+          }
+        });
+
+        if (ops > 0 && !cancelled) {
+          await batch.commit();
+          await Promise.all([
+            refreshStlMembers(true),
+            refreshLeaderRanking(true),
+            refreshTrainerRanking(true),
+            refreshApprovedUsers(true),
+          ]);
+        }
+      } catch (err) {
+        console.warn('Admin auto-cleanup notice:', err);
+      }
+    };
+
+    runCleanup();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, refreshStlMembers, refreshLeaderRanking, refreshTrainerRanking, refreshApprovedUsers]);
+
   // Auto-dismiss top announcement popup after 3 seconds once visible inside dashboard
   useEffect(() => {
     if ((isAdmin || authenticatedUser) && config.announcementActive && config.announcement && !announcementDismissed) {
@@ -798,12 +1205,12 @@ export default function App() {
   // 2. Live & Scoped User Balances + Submission Logs
   useEffect(() => {
     const needsFullBalances = isAdmin || userTab === 'sheet' || hasStlAccess || showAdminPanel;
+    const now = new Date();
+    const monthStartStr = format(new Date(now.getFullYear(), now.getMonth(), 1), 'yyyy-MM-dd');
 
     if (needsFullBalances) {
-      if (isAdmin || authenticatedUser) {
-        refreshAllBalancesAndLogs(true);
-      }
       if (!isAdmin && !authenticatedUser) return;
+      refreshAllBalancesAndLogs(true);
 
       const unsubBalances = onSnapshot(
         collection(db, 'userBalances'),
@@ -816,12 +1223,26 @@ export default function App() {
         },
         (err) => console.warn('Live balances listener warning:', err)
       );
-      return () => unsubBalances();
+
+      const unsubLogs = onSnapshot(
+        query(collection(db, 'submissionLogs'), where('date', '>=', monthStartStr)),
+        (snapshot) => {
+          const logs: SubmissionLog[] = [];
+          snapshot.forEach((d) => logs.push({ id: d.id, ...d.data() } as SubmissionLog));
+          setSubmissionLogs(logs);
+        },
+        (err) => console.warn('Live submission logs listener warning:', err)
+      );
+
+      return () => {
+        unsubBalances();
+        unsubLogs();
+      };
     }
 
     if (!authenticatedUser?.whatsapp) return;
 
-    const cleanWa = authenticatedUser.whatsapp.replace(/\s+/g, '');
+    const cleanWa = normalizeWhatsapp(authenticatedUser.whatsapp) || authenticatedUser.whatsapp.replace(/\s+/g, '');
     const scopedKey = `unity_cache_user_scoped_${cleanWa}`;
 
     const unsubUserBal = onSnapshot(
@@ -835,16 +1256,9 @@ export default function App() {
       (err) => console.warn('Scoped balance listener warning:', err)
     );
 
-    if (loadedCollectionsRef.current.has(scopedKey)) {
-      return () => unsubUserBal();
-    }
-
-    const now = new Date();
-    const monthStartStr = format(new Date(now.getFullYear(), now.getMonth(), 1), 'yyyy-MM-dd');
     const balRef = doc(db, 'userBalances', cleanWa);
     const logQ = query(
       collection(db, 'submissionLogs'),
-      where('whatsapp', '==', cleanWa),
       where('date', '>=', monthStartStr)
     );
 
@@ -865,7 +1279,6 @@ export default function App() {
         setSubmissionLogs(logs);
 
         writeCacheWithTTL(scopedKey, { balance: balObj, logs });
-        loadedCollectionsRef.current.add(scopedKey);
       } catch (err) {
         try {
           const [balCache, logCache] = await Promise.all([
@@ -900,6 +1313,7 @@ export default function App() {
     isAdmin,
     refreshAllBalancesAndLogs,
     showAdminPanel,
+    todayDateKey,
     userTab,
   ]);
 
@@ -998,9 +1412,24 @@ export default function App() {
     };
   }, [isAdmin, showAdminPanel, refreshAdminSecondaryData]);
 
-  // 5. Auto-Expire Timer Timeout (Zero 1s setInterval in Root!) + Admin Auto-Timer Check (30s)
+  // 5. Auto-Expire Timer Timeout + Visibility/Wake Catch-up + Admin Auto-Timer Check
+  const expiringTimerEndRef = useRef<number>(0);
+
   const expireTimer = useCallback(async () => {
-    if (!isAdmin) return;
+    const targetEndTime = config.timerEndTime || 0;
+    if (targetEndTime > 0 && expiringTimerEndRef.current === targetEndTime) {
+      return;
+    }
+    if (targetEndTime > 0) {
+      expiringTimerEndRef.current = targetEndTime;
+    }
+
+    setConfig((prev) => {
+      const next = { ...prev, timerActive: false, timerEndTime: 0 };
+      writeCacheWithTTL('unity_cache_config', next);
+      return next;
+    });
+
     try {
       await updateDoc(doc(db, 'config', 'global'), {
         timerActive: false,
@@ -1009,20 +1438,41 @@ export default function App() {
     } catch (err) {
       console.warn('Failed to auto-expire timer:', err);
     }
-  }, [isAdmin]);
+  }, [config.timerEndTime]);
 
   useEffect(() => {
-    if (!isAdmin || !config.timerActive || !config.timerEndTime) return;
+    if (!config.timerActive || !config.timerEndTime) return;
+
+    const checkExpiration = () => {
+      if (Date.now() >= config.timerEndTime) {
+        expireTimer();
+      }
+    };
+
     const msRemaining = config.timerEndTime - Date.now();
     if (msRemaining <= 0) {
       expireTimer();
       return;
     }
-    const id = window.setTimeout(() => {
-      expireTimer();
-    }, msRemaining);
-    return () => window.clearTimeout(id);
-  }, [isAdmin, config.timerActive, config.timerEndTime, expireTimer]);
+
+    const timeoutId = window.setTimeout(checkExpiration, msRemaining + 50);
+    const safetyIntervalId = window.setInterval(checkExpiration, 5000);
+    const handleVisibilityOrFocus = () => {
+      if (!document.hidden) {
+        checkExpiration();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearInterval(safetyIntervalId);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [config.timerActive, config.timerEndTime, expireTimer]);
 
   const startTimer = useCallback(
     async (overrideDuration?: number) => {
@@ -1033,6 +1483,20 @@ export default function App() {
         }
         const now = Date.now();
         const endTime = now + duration * 1000;
+        expiringTimerEndRef.current = 0;
+
+        setConfig((prev) => {
+          const next = {
+            ...prev,
+            timerActive: true,
+            timerStartedAt: now,
+            timerEndTime: endTime,
+            timerDuration: duration,
+          };
+          writeCacheWithTTL('unity_cache_config', next);
+          return next;
+        });
+
         await updateDoc(doc(db, 'config', 'global'), {
           timerActive: true,
           timerStartedAt: now,
@@ -1084,6 +1548,12 @@ export default function App() {
 
   const stopTimer = async () => {
     try {
+      expiringTimerEndRef.current = config.timerEndTime || 0;
+      setConfig((prev) => {
+        const next = { ...prev, timerActive: false, timerEndTime: 0 };
+        writeCacheWithTTL('unity_cache_config', next);
+        return next;
+      });
       await updateDoc(doc(db, 'config', 'global'), {
         timerActive: false,
         timerEndTime: 0,
@@ -1311,6 +1781,203 @@ export default function App() {
     }
   };
 
+  const syncBiometricState = async (params: {
+    role: 'user' | 'admin';
+    enabled: boolean;
+    token?: string;
+    whatsapp?: string;
+  }) => {
+    setBiometricTick((t) => t + 1);
+    try {
+      if (params.role === 'admin') {
+        await setDoc(
+          doc(db, 'systemConfig', 'adminAuth'),
+          {
+            biometricEnabled: params.enabled,
+            biometricToken: params.token || '',
+          },
+          { merge: true }
+        );
+      } else {
+        const wa = params.whatsapp || authenticatedUser?.whatsapp;
+        if (wa) {
+          await updateDoc(doc(db, 'registeredUsers', wa), {
+            biometricEnabled: params.enabled,
+            biometricToken: params.token || '',
+          });
+          setApprovedUsers((prev) =>
+            prev.map((u) =>
+              u.whatsapp === wa
+                ? { ...u, biometricEnabled: params.enabled, biometricToken: params.token || '' }
+                : u
+            )
+          );
+          if (authenticatedUser?.whatsapp === wa) {
+            const updatedUser: UserRegistration = {
+              ...authenticatedUser,
+              biometricEnabled: params.enabled,
+              biometricToken: params.token || '',
+            };
+            setAuthenticatedUser(updatedUser);
+            try {
+              localStorage.setItem('unity_user', JSON.stringify(updatedUser));
+            } catch {}
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Biometric sync notice:', err);
+    }
+  };
+
+  const handleBiometricLogin = async (role: 'user' | 'admin'): Promise<boolean> => {
+    const binding = getBiometricBinding(role);
+    if (!binding || !binding.credentialId) {
+      showMsg(
+        'প্রথমে পাসওয়ার্ড দিয়ে লগইন করে থ্রি-লাইন মেনুর Security অপশন থেকে ফিঙ্গারপ্রিন্ট সেটআপ করুন।',
+        'info'
+      );
+      return false;
+    }
+
+    if (!binding.enabled) {
+      showMsg(
+        'ফিঙ্গারপ্রিন্ট লক বর্তমানে ডিজেবল করা আছে। পাসওয়ার্ড দিয়ে লগইন করে Security থেকে ইনেবল করুন।',
+        'info'
+      );
+      return false;
+    }
+
+    const verification = await verifyDeviceFingerprint(binding);
+    if (!verification.ok) {
+      showMsg(
+        'message' in verification
+          ? verification.message
+          : 'ফিঙ্গারপ্রিন্ট যাচাই করা যায়নি।',
+        'error'
+      );
+      return false;
+    }
+
+    if (role === 'admin') {
+      try {
+        const adminSnap = await getDoc(doc(db, 'systemConfig', 'adminAuth'));
+        if (adminSnap.exists() && adminSnap.data()?.biometricEnabled === false) {
+          setBiometricBindingEnabled('admin', false);
+          setBiometricTick((t) => t + 1);
+          showMsg('অ্যাডমিন ফিঙ্গারপ্রিন্ট লক বর্তমানে ডিজেবল করা আছে।', 'error');
+          return false;
+        }
+      } catch {}
+
+      if (!auth.currentUser) {
+        try {
+          await signInAnonymously(auth);
+        } catch {}
+      }
+      setIsAdmin(true);
+      localStorage.setItem('isAdmin', 'true');
+      if (!isInstalled) {
+        setShowInstallModal(true);
+      }
+      showMsg('ফিঙ্গারপ্রিন্টের মাধ্যমে অ্যাডমিন লগইন সফল হয়েছে!', 'success');
+      return true;
+    }
+
+    const targetWa = (binding.whatsapp || '').trim();
+    if (!targetWa) {
+      removeBiometricBinding('user');
+      setBiometricTick((t) => t + 1);
+      showMsg('অ্যাকাউন্টের তথ্য পাওয়া যায়নি। পাসওয়ার্ড দিয়ে পুনরায় লগইন করুন।', 'error');
+      return false;
+    }
+
+    const cleanTargetWa = normalizeWhatsapp(targetWa);
+    let foundUser: UserRegistration | null = null;
+    try {
+      const userSnap = await getDoc(doc(db, 'registeredUsers', targetWa));
+      if (userSnap.exists()) {
+        foundUser = userSnap.data() as UserRegistration;
+      } else {
+        const allUsersSnap = await getDocs(collection(db, 'registeredUsers'));
+        const matched = allUsersSnap.docs.find((d) => {
+          const dData = d.data() as UserRegistration;
+          return (
+            d.id === targetWa ||
+            dData.whatsapp === targetWa ||
+            (cleanTargetWa && normalizeWhatsapp(dData.whatsapp) === cleanTargetWa)
+          );
+        });
+        if (matched) {
+          foundUser = matched.data() as UserRegistration;
+        }
+      }
+    } catch {
+      const memMatch = approvedUsers.find(
+        (u) => u.whatsapp === targetWa || (cleanTargetWa && normalizeWhatsapp(u.whatsapp) === cleanTargetWa)
+      );
+      if (memMatch) foundUser = memMatch;
+    }
+
+    if (!foundUser) {
+      removeBiometricBinding('user');
+      setApprovedUsers((prev) => {
+        const filtered = prev.filter(
+          (u) => u.whatsapp !== targetWa && normalizeWhatsapp(u.whatsapp) !== cleanTargetWa
+        );
+        try {
+          localStorage.setItem('unity_approved_users', JSON.stringify(filtered));
+        } catch {}
+        return filtered;
+      });
+      setBiometricTick((t) => t + 1);
+      showMsg(
+        'আপনার অ্যাকাউন্টটি অ্যাডমিন ডিলিট করেছেন। ফিঙ্গারপ্রিন্ট লগইন আর কাজ করবে না।',
+        'error'
+      );
+      return false;
+    }
+
+    if (foundUser.status !== 'active') {
+      showMsg(
+        'আপনার অ্যাকাউন্টটি অ্যাডমিন ডিঅ্যাক্টিভেট বা ব্লক করেছেন। ফিঙ্গারপ্রিন্ট লগইন আর কাজ করবে না।',
+        'error'
+      );
+      return false;
+    }
+
+    if (foundUser.biometricEnabled === false) {
+      setBiometricBindingEnabled('user', false);
+      setBiometricTick((t) => t + 1);
+      showMsg(
+        'আপনার অ্যাকাউন্টের ফিঙ্গারপ্রিন্ট লক ডিজেবল করা আছে। পাসওয়ার্ড দিয়ে লগইন করুন।',
+        'error'
+      );
+      return false;
+    }
+
+    if (!auth.currentUser) {
+      try {
+        await signInAnonymously(auth);
+      } catch {}
+    }
+
+    setAuthenticatedUser(foundUser);
+    localStorage.setItem('unity_user', JSON.stringify(foundUser));
+    try {
+      localStorage.removeItem('unity_last_registration_invoice');
+    } catch {}
+
+    if (!isInstalled) {
+      setPendingPerformanceModal(true);
+      setShowInstallModal(true);
+    } else {
+      setShowLoginPerformanceModal(true);
+    }
+    showMsg(`স্বাগতম, ${foundUser.fullName}! ফিঙ্গারপ্রিন্ট লগইন সফল হয়েছে।`, 'success');
+    return true;
+  };
+
   const approveUser = async (pendingUser: UserRegistration) => {
     const wa = pendingUser.whatsapp.trim();
     const docId = pendingUser.id || wa;
@@ -1352,51 +2019,136 @@ export default function App() {
       }
     } catch {}
 
-    // 5. Prepare deterministic doc refs so optimistic state and Supabase share real IDs
+    // 5. Prepare deterministic doc refs so optimistic state and Supabase share real IDs (reuse existing entries if found)
+    const cleanWa = normalizeWhatsapp(wa);
+    const cleanName = normalizeName(pendingUser.fullName);
+    const isStlPos = pendingUser.position === 'STL' || pendingUser.position === 'Senior Team Leader';
+
+    const matchesPerson = (entry: { name?: string; whatsapp?: string }) => {
+      const eWa = normalizeWhatsapp(entry.whatsapp);
+      if (cleanWa && eWa && cleanWa === eWa) return true;
+      const eName = normalizeName(entry.name || '');
+      if (cleanName && eName && cleanName === eName && (!cleanWa || !eWa || cleanWa === eWa)) {
+        return true;
+      }
+      return false;
+    };
+
+    const existingMember =
+      pendingUser.position === 'Team Leader'
+        ? members.find((m) => m.type === 'leader' && matchesPerson(m))
+        : pendingUser.position === 'Team Trainer'
+          ? members.find((m) => m.type === 'trainer' && matchesPerson(m))
+          : pendingUser.position === 'Counsellor'
+            ? members.find((m) => m.type === 'counsellor' && matchesPerson(m))
+            : undefined;
+
+    const existingLeaderRank =
+      pendingUser.position === 'Team Leader' ? leaderRanking.find((r) => matchesPerson(r)) : undefined;
+    const existingTrainerRank =
+      pendingUser.position === 'Team Trainer' ? trainerRanking.find((r) => matchesPerson(r)) : undefined;
+    const existingStl = isStlPos ? stlMembers.find((s) => matchesPerson(s)) : undefined;
+    const existingTeacher =
+      pendingUser.position === 'Teacher'
+        ? teachers.find((t) => normalizeName(t.name) === cleanName)
+        : undefined;
+
     const memberRef =
-      pendingUser.position === 'Team Leader' ||
-      pendingUser.position === 'Team Trainer' ||
-      pendingUser.position === 'Counsellor'
+      !existingMember &&
+      (pendingUser.position === 'Team Leader' ||
+        pendingUser.position === 'Team Trainer' ||
+        pendingUser.position === 'Counsellor')
         ? doc(collection(db, 'members'))
         : null;
-    const leaderRankRef = pendingUser.position === 'Team Leader' ? doc(collection(db, 'leaderRanking')) : null;
-    const trainerRankRef = pendingUser.position === 'Team Trainer' ? doc(collection(db, 'trainerRanking')) : null;
-    const stlRef = pendingUser.position === 'STL' ? doc(collection(db, 'stlMembers')) : null;
-    const teacherRef = pendingUser.position === 'Teacher' ? doc(collection(db, 'teachers')) : null;
+    const leaderRankRef =
+      !existingLeaderRank && pendingUser.position === 'Team Leader'
+        ? doc(collection(db, 'leaderRanking'))
+        : null;
+    const trainerRankRef =
+      !existingTrainerRank && pendingUser.position === 'Team Trainer'
+        ? doc(collection(db, 'trainerRanking'))
+        : null;
+    const stlRef = !existingStl && isStlPos ? doc(collection(db, 'stlMembers')) : null;
+    const teacherRef =
+      !existingTeacher && pendingUser.position === 'Teacher' ? doc(collection(db, 'teachers')) : null;
 
-    if (pendingUser.position === 'Team Leader' && memberRef && leaderRankRef) {
-      setMembers((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName || m.whatsapp === wa)) return prev;
-        return [...prev, { id: memberRef.id, name: pendingUser.fullName, type: 'leader', whatsapp: wa, createdAt: new Date() } as any];
-      });
-      setLeaderRanking((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName || (m as any).whatsapp === wa)) return prev;
-        return [...prev, { id: leaderRankRef.id, name: pendingUser.fullName, score: 0, leads: 0, whatsapp: wa, createdAt: new Date() } as any];
-      });
-    } else if (pendingUser.position === 'Team Trainer' && memberRef && trainerRankRef) {
-      setMembers((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName || m.whatsapp === wa)) return prev;
-        return [...prev, { id: memberRef.id, name: pendingUser.fullName, type: 'trainer', whatsapp: wa, createdAt: new Date() } as any];
-      });
-      setTrainerRanking((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName || (m as any).whatsapp === wa)) return prev;
-        return [...prev, { id: trainerRankRef.id, name: pendingUser.fullName, score: 0, leads: 0, whatsapp: wa, createdAt: new Date() } as any];
-      });
-    } else if (pendingUser.position === 'STL' && stlRef) {
-      setStlMembers((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName)) return prev;
-        return [...prev, { id: stlRef.id, name: pendingUser.fullName, whatsapp: wa, createdAt: new Date() } as any];
-      });
-    } else if (pendingUser.position === 'Teacher' && teacherRef) {
-      setTeachers((prev) => {
-        if (prev.some((t) => t.name === pendingUser.fullName)) return prev;
-        return [...prev, { id: teacherRef.id, name: pendingUser.fullName, createdAt: new Date() } as any];
-      });
-    } else if (pendingUser.position === 'Counsellor' && memberRef) {
-      setMembers((prev) => {
-        if (prev.some((m) => m.name === pendingUser.fullName || m.whatsapp === wa)) return prev;
-        return [...prev, { id: memberRef.id, name: pendingUser.fullName, type: 'counsellor' as any, whatsapp: wa, createdAt: new Date() } as any];
-      });
+    if (pendingUser.position === 'Team Leader') {
+      if (existingMember) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === existingMember.id
+              ? ({ ...m, whatsapp: wa, profilePic: pendingUser.profilePic || (m as any).profilePic || '' } as any)
+              : m
+          )
+        );
+      } else if (memberRef) {
+        setMembers((prev) => [
+          ...prev,
+          { id: memberRef.id, name: pendingUser.fullName, type: 'leader', whatsapp: wa, createdAt: new Date() } as any,
+        ]);
+      }
+      if (existingLeaderRank) {
+        setLeaderRanking((prev) =>
+          prev.map((r) => (r.id === existingLeaderRank.id ? { ...r, whatsapp: wa } : r))
+        );
+      } else if (leaderRankRef) {
+        setLeaderRanking((prev) => [
+          ...prev,
+          { id: leaderRankRef.id, name: pendingUser.fullName, score: 0, leads: 0, whatsapp: wa, createdAt: new Date() } as any,
+        ]);
+      }
+    } else if (pendingUser.position === 'Team Trainer') {
+      if (existingMember) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === existingMember.id
+              ? ({ ...m, whatsapp: wa, profilePic: pendingUser.profilePic || (m as any).profilePic || '' } as any)
+              : m
+          )
+        );
+      } else if (memberRef) {
+        setMembers((prev) => [
+          ...prev,
+          { id: memberRef.id, name: pendingUser.fullName, type: 'trainer', whatsapp: wa, createdAt: new Date() } as any,
+        ]);
+      }
+      if (existingTrainerRank) {
+        setTrainerRanking((prev) =>
+          prev.map((r) => (r.id === existingTrainerRank.id ? { ...r, whatsapp: wa } : r))
+        );
+      } else if (trainerRankRef) {
+        setTrainerRanking((prev) => [
+          ...prev,
+          { id: trainerRankRef.id, name: pendingUser.fullName, score: 0, leads: 0, whatsapp: wa, createdAt: new Date() } as any,
+        ]);
+      }
+    } else if (isStlPos) {
+      if (existingStl) {
+        setStlMembers((prev) => {
+          const next = prev.map((s) => (s.id === existingStl.id ? { ...s, whatsapp: wa } : s));
+          writeCacheWithTTL('unity_cache_stlMembers', next);
+          return next;
+        });
+      } else if (stlRef) {
+        setStlMembers((prev) => {
+          const next = [
+            ...prev,
+            { id: stlRef.id, name: pendingUser.fullName, whatsapp: wa, assignedTLs: [], createdAt: new Date() } as any,
+          ];
+          writeCacheWithTTL('unity_cache_stlMembers', next);
+          return next;
+        });
+      }
+    } else if (pendingUser.position === 'Teacher' && !existingTeacher && teacherRef) {
+      setTeachers((prev) => [
+        ...prev,
+        { id: teacherRef.id, name: pendingUser.fullName, createdAt: new Date() } as any,
+      ]);
+    } else if (pendingUser.position === 'Counsellor' && !existingMember && memberRef) {
+      setMembers((prev) => [
+        ...prev,
+        { id: memberRef.id, name: pendingUser.fullName, type: 'counsellor' as any, whatsapp: wa, createdAt: new Date() } as any,
+      ]);
     }
 
     showMsg(`${pendingUser.fullName} has been approved!`, 'success');
@@ -1415,46 +2167,73 @@ export default function App() {
         batch.delete(doc(db, 'pendingRegistrations', wa));
       }
 
-      if (pendingUser.position === 'Team Leader' && memberRef && leaderRankRef) {
-        batch.set(memberRef, {
-          name: pendingUser.fullName,
-          type: 'leader',
-          whatsapp: wa,
-          createdAt: serverTimestamp(),
-        });
-        batch.set(leaderRankRef, {
-          name: pendingUser.fullName,
-          score: 0,
-          leads: 0,
-          whatsapp: wa,
-          createdAt: serverTimestamp(),
-        });
-      } else if (pendingUser.position === 'Team Trainer' && memberRef && trainerRankRef) {
-        batch.set(memberRef, {
-          name: pendingUser.fullName,
-          type: 'trainer',
-          whatsapp: wa,
-          createdAt: serverTimestamp(),
-        });
-        batch.set(trainerRankRef, {
-          name: pendingUser.fullName,
-          score: 0,
-          leads: 0,
-          whatsapp: wa,
-          createdAt: serverTimestamp(),
-        });
-      } else if (pendingUser.position === 'STL' && stlRef) {
-        batch.set(stlRef, {
-          name: pendingUser.fullName,
-          whatsapp: wa,
-          createdAt: serverTimestamp(),
-        });
-      } else if (pendingUser.position === 'Teacher' && teacherRef) {
+      if (pendingUser.position === 'Team Leader') {
+        if (existingMember) {
+          batch.update(doc(db, 'members', existingMember.id), {
+            whatsapp: wa,
+            profilePic: pendingUser.profilePic || (existingMember as any).profilePic || '',
+          });
+        } else if (memberRef) {
+          batch.set(memberRef, {
+            name: pendingUser.fullName,
+            type: 'leader',
+            whatsapp: wa,
+            createdAt: serverTimestamp(),
+          });
+        }
+        if (existingLeaderRank) {
+          batch.update(doc(db, 'leaderRanking', existingLeaderRank.id), { whatsapp: wa });
+        } else if (leaderRankRef) {
+          batch.set(leaderRankRef, {
+            name: pendingUser.fullName,
+            score: 0,
+            leads: 0,
+            whatsapp: wa,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } else if (pendingUser.position === 'Team Trainer') {
+        if (existingMember) {
+          batch.update(doc(db, 'members', existingMember.id), {
+            whatsapp: wa,
+            profilePic: pendingUser.profilePic || (existingMember as any).profilePic || '',
+          });
+        } else if (memberRef) {
+          batch.set(memberRef, {
+            name: pendingUser.fullName,
+            type: 'trainer',
+            whatsapp: wa,
+            createdAt: serverTimestamp(),
+          });
+        }
+        if (existingTrainerRank) {
+          batch.update(doc(db, 'trainerRanking', existingTrainerRank.id), { whatsapp: wa });
+        } else if (trainerRankRef) {
+          batch.set(trainerRankRef, {
+            name: pendingUser.fullName,
+            score: 0,
+            leads: 0,
+            whatsapp: wa,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } else if (isStlPos) {
+        if (existingStl) {
+          batch.update(doc(db, 'stlMembers', existingStl.id), { whatsapp: wa });
+        } else if (stlRef) {
+          batch.set(stlRef, {
+            name: pendingUser.fullName,
+            whatsapp: wa,
+            assignedTLs: [],
+            createdAt: serverTimestamp(),
+          });
+        }
+      } else if (pendingUser.position === 'Teacher' && !existingTeacher && teacherRef) {
         batch.set(teacherRef, {
           name: pendingUser.fullName,
           createdAt: serverTimestamp(),
         });
-      } else if (pendingUser.position === 'Counsellor' && memberRef) {
+      } else if (pendingUser.position === 'Counsellor' && !existingMember && memberRef) {
         batch.set(memberRef, {
           name: pendingUser.fullName,
           type: 'counsellor' as any,
@@ -1541,8 +2320,11 @@ export default function App() {
     setShowConfirm({
       title: 'Delete this user and all their associated data?',
       onConfirm: async () => {
+        const cleanWa = normalizeWhatsapp(whatsapp);
         setApprovedUsers((prev) => {
-          const updated = prev.filter((u) => u.whatsapp !== whatsapp);
+          const updated = prev.filter(
+            (u) => u.whatsapp !== whatsapp && normalizeWhatsapp(u.whatsapp) !== cleanWa
+          );
           try {
             localStorage.setItem('unity_approved_users', JSON.stringify(updated));
           } catch {}
@@ -1551,39 +2333,90 @@ export default function App() {
         try {
           const userSnap = await getDoc(doc(db, 'registeredUsers', whatsapp));
           const userData = userSnap.data() as UserRegistration | undefined;
-          const userName = userData?.fullName;
+          const userName = userData?.fullName || '';
+          const cleanUserName = normalizeName(userName);
+
+          const isMatch = (entry: { name?: string; whatsapp?: string }) => {
+            const eWa = normalizeWhatsapp(entry.whatsapp);
+            if (cleanWa && eWa && cleanWa === eWa) return true;
+            const eName = normalizeName(entry.name || '');
+            return Boolean(cleanUserName && eName && cleanUserName === eName && (!cleanWa || !eWa || cleanWa === eWa));
+          };
 
           const batch = writeBatch(db);
           batch.delete(doc(db, 'registeredUsers', whatsapp));
 
-          if (userName) {
-            const membersSnap = await getDocs(
-              query(collection(db, 'members'), where('name', '==', userName))
-            );
-            for (const memberDoc of membersSnap.docs) {
+          const [membersSnap, leaderSnap, trainerSnap, stlSnap] = await Promise.all([
+            getDocs(collection(db, 'members')),
+            getDocs(collection(db, 'leaderRanking')),
+            getDocs(collection(db, 'trainerRanking')),
+            getDocs(collection(db, 'stlMembers')),
+          ]);
+
+          const removedRefs = new Set<string>([whatsapp, cleanWa, `member_${cleanWa}`, `user-${cleanWa}`, `user-${whatsapp}`]);
+          if (cleanUserName) removedRefs.add(cleanUserName);
+
+          for (const memberDoc of membersSnap.docs) {
+            const mData = memberDoc.data() as Member;
+            if (isMatch(mData)) {
+              removedRefs.add(memberDoc.id);
               batch.delete(memberDoc.ref);
               const resultsSnap = await getDocs(
                 query(collection(db, 'results'), where('memberId', '==', memberDoc.id))
               );
               resultsSnap.forEach((r) => batch.delete(r.ref));
             }
-            const leaderSnap = await getDocs(
-              query(collection(db, 'leaderRanking'), where('name', '==', userName))
-            );
-            leaderSnap.forEach((r) => batch.delete(r.ref));
-
-            const trainerSnap = await getDocs(
-              query(collection(db, 'trainerRanking'), where('name', '==', userName))
-            );
-            trainerSnap.forEach((r) => batch.delete(r.ref));
-
-            const stlSnap = await getDocs(
-              query(collection(db, 'stlMembers'), where('name', '==', userName))
-            );
-            stlSnap.forEach((r) => batch.delete(r.ref));
           }
 
+          leaderSnap.forEach((r) => {
+            const rData = r.data() as RankingMember;
+            if (isMatch(rData)) {
+              removedRefs.add(r.id);
+              batch.delete(r.ref);
+            }
+          });
+
+          trainerSnap.forEach((r) => {
+            const rData = r.data() as RankingMember;
+            if (isMatch(rData)) {
+              batch.delete(r.ref);
+            }
+          });
+
+          const deletedStlIds = new Set<string>();
+          stlSnap.forEach((s) => {
+            const sData = s.data() as STLMember;
+            if (isMatch(sData)) {
+              deletedStlIds.add(s.id);
+              batch.delete(s.ref);
+            }
+          });
+
+          stlSnap.forEach((s) => {
+            if (deletedStlIds.has(s.id)) return;
+            const sData = s.data() as STLMember;
+            if (Array.isArray(sData.assignedTLs) && sData.assignedTLs.length > 0) {
+              const filtered = sData.assignedTLs.filter((ref) => {
+                const refWa = normalizeWhatsapp(ref.replace(/^(member_|user-)/, ''));
+                const refName = normalizeName(ref);
+                return !removedRefs.has(ref) && !(cleanWa && refWa === cleanWa) && !(cleanUserName && refName === cleanUserName);
+              });
+              if (filtered.length !== sData.assignedTLs.length) {
+                batch.update(s.ref, { assignedTLs: filtered });
+              }
+            }
+          });
+
           await batch.commit();
+          const currentBio = getBiometricBinding('user');
+          if (
+            currentBio?.whatsapp &&
+            (currentBio.whatsapp === whatsapp ||
+              (cleanWa && normalizeWhatsapp(currentBio.whatsapp) === cleanWa))
+          ) {
+            removeBiometricBinding('user');
+            setBiometricTick((t) => t + 1);
+          }
           await Promise.all([
             refreshApprovedUsers(true),
             refreshLeaderRanking(true),
@@ -1607,13 +2440,12 @@ export default function App() {
 
   const myMember = useMemo(() => {
     if (!currentAuthUser) return null;
-    const cleanWa = (currentAuthUser.whatsapp || '').replace(/\s+/g, '');
+    const cleanWa = normalizeWhatsapp(currentAuthUser.whatsapp || '');
     const cleanName = normalizeName(currentAuthUser.fullName || '');
     return (
       members.find(
         (m) =>
-          (cleanWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanWa) ||
-          m.name.trim().toLowerCase() === currentAuthUser.fullName.trim().toLowerCase() ||
+          (cleanWa && normalizeWhatsapp(m.whatsapp) === cleanWa) ||
           (cleanName && normalizeName(m.name) === cleanName)
       ) || null
     );
@@ -1781,19 +2613,22 @@ export default function App() {
     convert: number,
     personalLead: number
   ) => {
-    if (!config.timerActive) {
+    if (!config.timerActive || (config.timerEndTime > 0 && Date.now() >= config.timerEndTime)) {
+      if (config.timerActive && config.timerEndTime > 0 && Date.now() >= config.timerEndTime) {
+        expireTimer();
+      }
       showMsg('সাবমিশন টাইমার এখন বন্ধ আছে!', 'error');
       return;
     }
     try {
-      const cleanWa = (currentAuthUser?.whatsapp || '').replace(/\s+/g, '');
+      const cleanWa = normalizeWhatsapp(currentAuthUser?.whatsapp || '');
       const cleanName = normalizeName(currentAuthUser?.fullName || '');
 
       let member =
         members.find((m) => m.id === rawMemberId) ||
         members.find(
           (m) =>
-            (cleanWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanWa) ||
+            (cleanWa && normalizeWhatsapp(m.whatsapp) === cleanWa) ||
             (cleanName && normalizeName(m.name) === cleanName)
         );
 
@@ -1855,11 +2690,18 @@ export default function App() {
       }));
 
       const todayStr = format(new Date(), 'yyyy-MM-dd');
+      const memberWaNorm = normalizeWhatsapp(member?.whatsapp);
+      const memberNameNorm = normalizeName(member?.name || '');
       const matchedApproved = approvedUsers.find(
-        (u) => u.fullName.trim().toLowerCase() === (member?.name || '').trim().toLowerCase()
+        (u) =>
+          (cleanWa && normalizeWhatsapp(u.whatsapp) === cleanWa) ||
+          (memberWaNorm && normalizeWhatsapp(u.whatsapp) === memberWaNorm) ||
+          (cleanName && normalizeName(u.fullName) === cleanName) ||
+          (memberNameNorm && normalizeName(u.fullName) === memberNameNorm)
       );
-      const resolvedWhatsapp =
+      const rawResolvedWa =
         member?.whatsapp || matchedApproved?.whatsapp || currentAuthUser?.whatsapp || '';
+      const resolvedWhatsapp = normalizeWhatsapp(rawResolvedWa) || rawResolvedWa;
 
       const logDocId = `${memberId}_${todayStr}`;
       await setDoc(
@@ -1877,7 +2719,7 @@ export default function App() {
         { merge: true }
       );
 
-      // Optimistically update local submissionLogs & cache so no real-time listener is needed
+      // Optimistically update local submissionLogs & cache so no real-time listener delay occurs
       const localLogEntry: SubmissionLog = {
         id: logDocId,
         whatsapp: resolvedWhatsapp,
@@ -1894,8 +2736,8 @@ export default function App() {
         const next = exists
           ? prev.map((l) => (l.id === logDocId ? localLogEntry : l))
           : [...prev, localLogEntry];
-        const cleanAuthWa = (currentAuthUser?.whatsapp || '').replace(/\s+/g, '');
-        if (cleanAuthWa && resolvedWhatsapp.replace(/\s+/g, '') === cleanAuthWa) {
+        const cleanAuthWa = normalizeWhatsapp(currentAuthUser?.whatsapp || '');
+        if (cleanAuthWa && normalizeWhatsapp(resolvedWhatsapp) === cleanAuthWa) {
           writeCacheWithTTL(`unity_cache_user_scoped_${cleanAuthWa}`, {
             balance: userBalances[cleanAuthWa],
             logs: next,
@@ -1918,12 +2760,11 @@ export default function App() {
         const isLeader = member.type === 'leader';
         const rankingList = isLeader ? leaderRanking : trainerRanking;
         const cleanMemberName = normalizeName(member.name);
-        const cleanResolvedWa = resolvedWhatsapp.replace(/\s+/g, '');
+        const cleanResolvedWa = normalizeWhatsapp(resolvedWhatsapp);
         const rankingEntry = rankingList.find(
           (r) =>
             r.id === member!.id ||
-            (cleanResolvedWa && (r.id === cleanResolvedWa || ((r as any).whatsapp && (r as any).whatsapp.replace(/\s+/g, '') === cleanResolvedWa))) ||
-            (r.name && r.name.trim().toLowerCase() === member!.name.trim().toLowerCase()) ||
+            (cleanResolvedWa && (r.id === cleanResolvedWa || normalizeWhatsapp((r as any).whatsapp) === cleanResolvedWa)) ||
             (cleanMemberName && r.name && normalizeName(r.name) === cleanMemberName)
         );
         const coll = isLeader ? 'leaderRanking' : 'trainerRanking';
@@ -2071,10 +2912,11 @@ export default function App() {
       const now = new Date();
       const todayStr = todayDateKey || format(now, 'yyyy-MM-dd');
       const currentMonthKey = todayStr.slice(0, 7);
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth();
+      const [ty, tm, td] = todayStr.split('-').map(Number);
+      const currentYear = ty || now.getFullYear();
+      const currentMonth = tm ? tm - 1 : now.getMonth();
+      const dayOfMonth = td || now.getDate();
       const totalDaysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-      const dayOfMonth = now.getDate();
 
       const isFineSystemActive = config.fineSystemActive !== false;
       const defaultStartOfMonth = format(new Date(currentYear, currentMonth, 1), 'yyyy-MM-dd');
@@ -2096,27 +2938,70 @@ export default function App() {
       // Past completed days (midnight 12:00 AM has already passed for these dates)
       const completedPastDays = Math.max(0, activeFineDaysRange - 1);
 
-      let userName = '';
-      const cleanWaInput = userWhatsapp ? userWhatsapp.replace(/\s+/g, '') : '';
-      if (cleanWaInput) {
-        const u = approvedUsers.find(
-          (x) => (x.whatsapp || '').replace(/\s+/g, '') === cleanWaInput
-        );
-        if (u) userName = u.fullName;
-      }
-      if (!userName && memberId) {
-        const m = members.find((x) => x.id === memberId);
-        if (m) userName = m.name;
-      }
+      const cleanWaInput = normalizeWhatsapp(userWhatsapp || '');
+      const rawMemberMatch = memberId ? members.find((x) => x.id === memberId) : undefined;
+      const matchedUser = approvedUsers.find(
+        (x) =>
+          (cleanWaInput && normalizeWhatsapp(x.whatsapp) === cleanWaInput) ||
+          (memberId && x.memberId === memberId) ||
+          (rawMemberMatch?.name && normalizeName(x.fullName) === normalizeName(rawMemberMatch.name))
+      );
 
-      const cleanUserName = userName.trim().toLowerCase();
-      const cleanWa = cleanWaInput;
+      const resolvedNameRaw = matchedUser?.fullName || rawMemberMatch?.name || '';
+      const resolvedNameNorm = normalizeName(resolvedNameRaw);
+      const resolvedWa = cleanWaInput || normalizeWhatsapp(matchedUser?.whatsapp || rawMemberMatch?.whatsapp || '');
+
+      const matchedMembers = members.filter((m) => {
+        if (memberId && m.id === memberId) return true;
+        const mWa = normalizeWhatsapp(m.whatsapp);
+        if (resolvedWa && mWa && mWa === resolvedWa) return true;
+        const mName = normalizeName(m.name);
+        if (resolvedNameNorm && mName && mName === resolvedNameNorm && (!resolvedWa || !mWa || resolvedWa === mWa)) {
+          return true;
+        }
+        return false;
+      });
+
+      const candidateMemberIds = new Set<string>();
+      if (memberId) candidateMemberIds.add(memberId);
+      if (matchedUser?.memberId) candidateMemberIds.add(matchedUser.memberId);
+      matchedMembers.forEach((m) => candidateMemberIds.add(m.id));
+
+      const candidateWas = new Set<string>();
+      if (resolvedWa) candidateWas.add(resolvedWa);
+      if (userWhatsapp && userWhatsapp.replace(/\s+/g, '')) {
+        candidateWas.add(userWhatsapp.replace(/\s+/g, ''));
+      }
+      if (matchedUser?.whatsapp) {
+        const w = normalizeWhatsapp(matchedUser.whatsapp);
+        if (w) candidateWas.add(w);
+      }
+      matchedMembers.forEach((m) => {
+        const w = normalizeWhatsapp(m.whatsapp);
+        if (w) candidateWas.add(w);
+      });
+      candidateWas.forEach((w) => {
+        candidateMemberIds.add(`member_${w}`);
+        candidateMemberIds.add(`user-${w}`);
+      });
+
+      const candidateNames = new Set<string>();
+      if (resolvedNameNorm) candidateNames.add(resolvedNameNorm);
+      matchedMembers.forEach((m) => {
+        const n = normalizeName(m.name);
+        if (n) candidateNames.add(n);
+      });
 
       const userLogs = submissionLogs.filter((log) => {
-        if (cleanWa && log.whatsapp && log.whatsapp.replace(/\s+/g, '') === cleanWa) return true;
-        if (memberId && log.memberId === memberId) return true;
-        if (cleanUserName && log.memberName && log.memberName.trim().toLowerCase() === cleanUserName)
-          return true;
+        if (log.memberId && candidateMemberIds.has(log.memberId)) return true;
+        const logWa = normalizeWhatsapp(log.whatsapp);
+        if (logWa && candidateWas.has(logWa)) return true;
+        const logName = normalizeName(log.memberName || '');
+        if (logName && candidateNames.has(logName)) {
+          if (!logWa || candidateWas.size === 0 || candidateWas.has(logWa)) {
+            return true;
+          }
+        }
         return false;
       });
 
@@ -2136,23 +3021,33 @@ export default function App() {
                 : new Date(
                     log.submittedAt.seconds ? log.submittedAt.seconds * 1000 : log.submittedAt
                   );
-            if (subDate.getFullYear() === currentYear && subDate.getMonth() === currentMonth) {
+            if (!isNaN(subDate.getTime()) && subDate.getFullYear() === currentYear && subDate.getMonth() === currentMonth) {
               const dStr = format(subDate, 'yyyy-MM-dd');
               submittedDaysSet.add(dStr);
               if (subDate.getHours() < 6) {
                 const prev = new Date(subDate);
                 prev.setDate(prev.getDate() - 1);
-                submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
+                if (prev.getFullYear() === currentYear && prev.getMonth() === currentMonth) {
+                  submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
+                }
               }
             }
           } catch {}
         }
       });
 
-      // Only count today's results[memberId] if it was actually updated today or late night post-midnight
-      const memberRes = memberId ? results[memberId] : undefined;
-      if (memberRes?.submitted) {
-        submittedDaysSet.add(todayStr);
+      // Match active session results across all candidate keys and credit the actual updatedAt date
+      const matchingResults: Result[] = [];
+      candidateMemberIds.forEach((id) => {
+        if (results[id]) matchingResults.push(results[id]);
+      });
+      candidateWas.forEach((wa) => {
+        if (results[wa]) matchingResults.push(results[wa]);
+      });
+
+      matchingResults.forEach((memberRes) => {
+        if (!memberRes?.submitted) return;
+        let creditedFromTimestamp = false;
         if (memberRes.updatedAt) {
           try {
             const resDate =
@@ -2163,14 +3058,23 @@ export default function App() {
                       ? (memberRes.updatedAt as any).seconds * 1000
                       : memberRes.updatedAt
                   );
-            if (!isNaN(resDate.getTime()) && resDate.getHours() < 6) {
-              const prev = new Date(resDate);
-              prev.setDate(prev.getDate() - 1);
-              submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
+            if (!isNaN(resDate.getTime()) && resDate.getFullYear() === currentYear && resDate.getMonth() === currentMonth) {
+              submittedDaysSet.add(format(resDate, 'yyyy-MM-dd'));
+              creditedFromTimestamp = true;
+              if (resDate.getHours() < 6) {
+                const prev = new Date(resDate);
+                prev.setDate(prev.getDate() - 1);
+                if (prev.getFullYear() === currentYear && prev.getMonth() === currentMonth) {
+                  submittedDaysSet.add(format(prev, 'yyyy-MM-dd'));
+                }
+              }
             }
           } catch {}
         }
-      }
+        if (!creditedFromTimestamp) {
+          submittedDaysSet.add(todayStr);
+        }
+      });
 
       const isTodaySubmitted = submittedDaysSet.has(todayStr);
       const totalWorkingDays = config.workingDaysInMonth || totalDaysInMonth;
@@ -2199,22 +3103,44 @@ export default function App() {
           : 0;
 
       const currentFineRate = config.fineAmount !== undefined ? config.fineAmount : 10;
-      const userBalObj =
-        (cleanWa && userBalances[cleanWa]) ||
+      let userBalObj: UserBalance | undefined =
+        (resolvedWa && userBalances[resolvedWa]) ||
         (userWhatsapp && userBalances[userWhatsapp]) ||
         (memberId && userBalances[memberId]) ||
-        Object.values(userBalances).find((b) => {
-          const bal = b as UserBalance;
+        undefined;
+
+      if (!userBalObj) {
+        for (const id of candidateMemberIds) {
+          if (userBalances[id]) {
+            userBalObj = userBalances[id];
+            break;
+          }
+        }
+      }
+      if (!userBalObj) {
+        userBalObj = (Object.values(userBalances) as UserBalance[]).find((bal) => {
+          const bWa = normalizeWhatsapp(bal.whatsapp);
+          const bName = normalizeName(bal.userName || '');
           return (
-            (cleanWa && bal.whatsapp && bal.whatsapp.replace(/\s+/g, '') === cleanWa) ||
-            (memberId && bal.id === memberId) ||
-            (cleanUserName && bal.userName && bal.userName.trim().toLowerCase() === cleanUserName)
+            (bWa && candidateWas.has(bWa)) ||
+            (bal.id && candidateMemberIds.has(bal.id)) ||
+            (bName && candidateNames.has(bName) && (!bWa || candidateWas.size === 0 || candidateWas.has(bWa)))
           );
         });
+      }
 
-      const waivedDaysCount =
-        userBalObj?.waivedDays?.filter((d) => d && d >= fineStartDateStr && d < todayStr).length ||
-        0;
+      const uniqueWaivedMissedDays = Array.from(
+        new Set(
+          (userBalObj?.waivedDays || []).filter(
+            (d) =>
+              Boolean(d) &&
+              d >= fineStartDateStr &&
+              d < todayStr &&
+              !submittedDaysSet.has(d)
+          )
+        )
+      );
+      const waivedDaysCount = uniqueWaivedMissedDays.length;
       const effectiveMissedDays = Math.max(0, missedDaysCount - waivedDaysCount);
 
       const rawFine = isFineSystemActive ? effectiveMissedDays * currentFineRate : 0;
@@ -2279,25 +3205,26 @@ export default function App() {
   // Helper to resolve canonical userBalance doc key and existing balance record
   const resolveBalanceTarget = useCallback(
     (userKey: string, userName: string) => {
-      const cleanName = userName.trim().toLowerCase();
-      const cleanInputKey = (userKey || '').replace(/\s+/g, '');
+      const cleanName = normalizeName(userName);
+      const cleanInputKey = normalizeWhatsapp(userKey || '');
+      const rawInputKey = (userKey || '').replace(/\s+/g, '');
       const matchedAppUser = approvedUsers.find(
         (u) =>
-          (cleanInputKey && (u.whatsapp || '').replace(/\s+/g, '') === cleanInputKey) ||
-          (cleanName && u.fullName.trim().toLowerCase() === cleanName)
+          (cleanInputKey && normalizeWhatsapp(u.whatsapp) === cleanInputKey) ||
+          (cleanName && normalizeName(u.fullName) === cleanName)
       );
       const matchedMember = members.find(
         (m) =>
           m.id === userKey ||
-          (cleanInputKey && (m.whatsapp || '').replace(/\s+/g, '') === cleanInputKey) ||
-          (cleanName && m.name.trim().toLowerCase() === cleanName)
+          (cleanInputKey && normalizeWhatsapp(m.whatsapp) === cleanInputKey) ||
+          (cleanName && normalizeName(m.name) === cleanName)
       );
-      const resolvedWa = (
+      const resolvedWa = normalizeWhatsapp(
         matchedAppUser?.whatsapp ||
-        matchedMember?.whatsapp ||
-        (userKey !== matchedMember?.id ? userKey : '')
-      ).replace(/\s+/g, '');
-      const primaryKey = resolvedWa || matchedMember?.id || cleanInputKey || userKey;
+          matchedMember?.whatsapp ||
+          (userKey !== matchedMember?.id ? userKey : '')
+      );
+      const primaryKey = resolvedWa || matchedMember?.id || cleanInputKey || rawInputKey || userKey;
       const existing =
         userBalances[primaryKey] ||
         (resolvedWa && userBalances[resolvedWa]) ||
@@ -2306,8 +3233,8 @@ export default function App() {
         Object.values(userBalances).find((b) => {
           const bal = b as UserBalance;
           return (
-            (resolvedWa && (bal.whatsapp || '').replace(/\s+/g, '') === resolvedWa) ||
-            (cleanName && bal.userName?.trim().toLowerCase() === cleanName)
+            (resolvedWa && normalizeWhatsapp(bal.whatsapp) === resolvedWa) ||
+            (cleanName && normalizeName(bal.userName || '') === cleanName)
           );
         }) || {
           whatsapp: resolvedWa || primaryKey,
@@ -2785,12 +3712,30 @@ export default function App() {
           leaderRanking.forEach((r) => batch.delete(doc(db, 'leaderRanking', r.id)));
           trainerRanking.forEach((r) => batch.delete(doc(db, 'trainerRanking', r.id)));
 
-          approvedUsers.forEach((u) => {
-            const isLeader = u.position === 'Team Leader' || u.position === 'STL';
+          const dedupedUsers = deduplicateApprovedUsers(approvedUsers);
+          const dedupedAllMembers = deduplicateMembers(members, results);
+
+          const addedLeaderNames = new Set<string>();
+          const addedTrainerNames = new Set<string>();
+
+          dedupedUsers.forEach((u) => {
+            if (u.status === 'blocked') return;
+            const isLeader = u.position === 'Team Leader';
             const isTrainer = u.position === 'Team Trainer';
-            if (isLeader || isTrainer) {
-              const coll = isLeader ? 'leaderRanking' : 'trainerRanking';
-              batch.set(doc(collection(db, coll)), {
+            const nameKey = normalizeName(u.fullName);
+            if (!nameKey) return;
+            if (isLeader && !addedLeaderNames.has(nameKey)) {
+              addedLeaderNames.add(nameKey);
+              batch.set(doc(collection(db, 'leaderRanking')), {
+                name: u.fullName,
+                score: (u as any).score || 0,
+                leads: (u as any).leads || 0,
+                whatsapp: u.whatsapp,
+                createdAt: serverTimestamp(),
+              });
+            } else if (isTrainer && !addedTrainerNames.has(nameKey)) {
+              addedTrainerNames.add(nameKey);
+              batch.set(doc(collection(db, 'trainerRanking')), {
                 name: u.fullName,
                 score: (u as any).score || 0,
                 leads: (u as any).leads || 0,
@@ -2800,16 +3745,25 @@ export default function App() {
             }
           });
 
-          members.forEach((m) => {
-            const exists = approvedUsers.some(
-              (u) => u.fullName.trim().toLowerCase() === m.name.trim().toLowerCase()
-            );
-            if (!exists && (m.type === 'leader' || m.type === 'trainer')) {
-              const coll = m.type === 'leader' ? 'leaderRanking' : 'trainerRanking';
-              batch.set(doc(collection(db, coll)), {
+          dedupedAllMembers.forEach((m) => {
+            const nameKey = normalizeName(m.name);
+            if (!nameKey) return;
+            if (m.type === 'leader' && !addedLeaderNames.has(nameKey)) {
+              addedLeaderNames.add(nameKey);
+              batch.set(doc(collection(db, 'leaderRanking')), {
                 name: m.name,
                 score: 0,
                 leads: 0,
+                whatsapp: m.whatsapp || '',
+                createdAt: serverTimestamp(),
+              });
+            } else if (m.type === 'trainer' && !addedTrainerNames.has(nameKey)) {
+              addedTrainerNames.add(nameKey);
+              batch.set(doc(collection(db, 'trainerRanking')), {
+                name: m.name,
+                score: 0,
+                leads: 0,
+                whatsapp: m.whatsapp || '',
                 createdAt: serverTimestamp(),
               });
             }
@@ -2830,18 +3784,27 @@ export default function App() {
     try {
       const batch = writeBatch(db);
       let count = 0;
+      const dedupedUsers = deduplicateApprovedUsers(approvedUsers);
+      const dedupedAllMembers = deduplicateMembers(members, results);
 
-      approvedUsers.forEach((u) => {
-        const isLeader = u.position === 'Team Leader' || u.position === 'STL';
+      const seenLeaderKeys = new Set(leaderRanking.map((r) => normalizeName(r.name)).filter(Boolean));
+      const seenLeaderWas = new Set(leaderRanking.map((r) => normalizeWhatsapp(r.whatsapp)).filter(Boolean));
+      const seenTrainerKeys = new Set(trainerRanking.map((r) => normalizeName(r.name)).filter(Boolean));
+      const seenTrainerWas = new Set(trainerRanking.map((r) => normalizeWhatsapp(r.whatsapp)).filter(Boolean));
+
+      dedupedUsers.forEach((u) => {
+        if (u.status === 'blocked') return;
+        const isLeader = u.position === 'Team Leader';
         const isTrainer = u.position === 'Team Trainer';
         if (!isLeader && !isTrainer) return;
-        const rankingList = isLeader ? leaderRanking : trainerRanking;
-        const exists = rankingList.some(
-          (r) =>
-            r.name.trim().toLowerCase() === u.fullName.trim().toLowerCase() ||
-            (r as any).whatsapp === u.whatsapp
-        );
-        if (!exists) {
+        const nameKey = normalizeName(u.fullName);
+        const waKey = normalizeWhatsapp(u.whatsapp);
+        const seenNames = isLeader ? seenLeaderKeys : seenTrainerKeys;
+        const seenWas = isLeader ? seenLeaderWas : seenTrainerWas;
+        const exists = (waKey && seenWas.has(waKey)) || (nameKey && seenNames.has(nameKey));
+        if (!exists && nameKey) {
+          seenNames.add(nameKey);
+          if (waKey) seenWas.add(waKey);
           const coll = isLeader ? 'leaderRanking' : 'trainerRanking';
           batch.set(doc(collection(db, coll)), {
             name: u.fullName,
@@ -2854,18 +3817,23 @@ export default function App() {
         }
       });
 
-      members.forEach((m) => {
+      dedupedAllMembers.forEach((m) => {
         if (m.type !== 'leader' && m.type !== 'trainer') return;
-        const rankingList = m.type === 'leader' ? leaderRanking : trainerRanking;
-        const exists = rankingList.some(
-          (r) => r.name.trim().toLowerCase() === m.name.trim().toLowerCase()
-        );
-        if (!exists) {
-          const coll = m.type === 'leader' ? 'leaderRanking' : 'trainerRanking';
+        const isLeader = m.type === 'leader';
+        const nameKey = normalizeName(m.name);
+        const waKey = normalizeWhatsapp(m.whatsapp);
+        const seenNames = isLeader ? seenLeaderKeys : seenTrainerKeys;
+        const seenWas = isLeader ? seenLeaderWas : seenTrainerWas;
+        const exists = (waKey && seenWas.has(waKey)) || (nameKey && seenNames.has(nameKey));
+        if (!exists && nameKey) {
+          seenNames.add(nameKey);
+          if (waKey) seenWas.add(waKey);
+          const coll = isLeader ? 'leaderRanking' : 'trainerRanking';
           batch.set(doc(collection(db, coll)), {
             name: m.name,
             score: 0,
             leads: 0,
+            whatsapp: m.whatsapp || '',
             createdAt: serverTimestamp(),
           });
           count++;
@@ -2885,26 +3853,45 @@ export default function App() {
   };
 
   const addMember = async (name: string, type: 'leader' | 'trainer', target = 0) => {
-    if (!name.trim()) return;
+    const trimmed = name.trim();
+    const cleanNew = normalizeName(trimmed);
+    if (!trimmed || !cleanNew) return;
+
+    const existingMember = members.find(
+      (m) => m.type === type && normalizeName(m.name) === cleanNew
+    );
+    if (existingMember) {
+      if (target > 0) {
+        await updateMemberTarget(existingMember.id, target);
+      } else {
+        showMsg(`${existingMember.name} ইতিমধ্যেই তালিকায় আছেন!`, 'info');
+      }
+      return;
+    }
+
     try {
       const batch = writeBatch(db);
       batch.set(doc(collection(db, 'members')), {
-        name: name.trim(),
+        name: trimmed,
         type,
         target: Number(target) || 0,
         createdAt: serverTimestamp(),
       });
       const coll = type === 'leader' ? 'leaderRanking' : 'trainerRanking';
-      batch.set(doc(collection(db, coll)), {
-        name: name.trim(),
-        score: 0,
-        leads: 0,
-        createdAt: serverTimestamp(),
-      });
+      const rankingList = type === 'leader' ? leaderRanking : trainerRanking;
+      const existingRank = rankingList.find((r) => normalizeName(r.name) === cleanNew);
+      if (!existingRank) {
+        batch.set(doc(collection(db, coll)), {
+          name: trimmed,
+          score: 0,
+          leads: 0,
+          createdAt: serverTimestamp(),
+        });
+      }
       await batch.commit();
       if (type === 'leader') refreshLeaderRanking(true);
       else refreshTrainerRanking(true);
-      showMsg(`${name} added!`);
+      showMsg(`${trimmed} added!`);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'members', showMsg);
     }
@@ -2927,16 +3914,58 @@ export default function App() {
         try {
           const batch = writeBatch(db);
           batch.delete(doc(db, 'members', id));
+
+          const memberNameKey = normalizeName(member?.name || '');
+          const memberWaKey = normalizeWhatsapp(member?.whatsapp);
+
           if (member && (member.type === 'leader' || member.type === 'trainer')) {
             const coll = member.type === 'leader' ? 'leaderRanking' : 'trainerRanking';
             const list = member.type === 'leader' ? leaderRanking : trainerRanking;
-            const entry = list.find(
-              (r) => r.name.trim().toLowerCase() === member.name.trim().toLowerCase()
-            );
-            if (entry) batch.delete(doc(db, coll, entry.id));
+            list
+              .filter(
+                (r) =>
+                  r.id === id ||
+                  (memberWaKey && normalizeWhatsapp(r.whatsapp) === memberWaKey) ||
+                  (memberNameKey && normalizeName(r.name) === memberNameKey)
+              )
+              .forEach((entry) => batch.delete(doc(db, coll, entry.id)));
           }
+
+          // Strip deleted member references from every STL's assignedTLs
+          const stlUpdates = new Map<string, string[]>();
+          stlMembers.forEach((stl) => {
+            if (!Array.isArray(stl.assignedTLs) || stl.assignedTLs.length === 0) return;
+            const filtered = stl.assignedTLs.filter((ref) => {
+              if (ref === id) return false;
+              const refWa = normalizeWhatsapp(ref.replace(/^(member_|user-)/, ''));
+              const refName = normalizeName(ref);
+              if (memberWaKey && refWa && refWa === memberWaKey) return false;
+              if (memberNameKey && refName && refName === memberNameKey) return false;
+              return true;
+            });
+            if (filtered.length !== stl.assignedTLs.length) {
+              stlUpdates.set(stl.id, filtered);
+              batch.update(doc(db, 'stlMembers', stl.id), { assignedTLs: filtered });
+            }
+          });
+
           await batch.commit();
-          await Promise.all([refreshLeaderRanking(true), refreshTrainerRanking(true)]);
+
+          if (stlUpdates.size > 0) {
+            setStlMembers((prev) => {
+              const next = prev.map((s) =>
+                stlUpdates.has(s.id) ? { ...s, assignedTLs: stlUpdates.get(s.id)! } : s
+              );
+              writeCacheWithTTL('unity_cache_stlMembers', next);
+              return next;
+            });
+          }
+
+          await Promise.all([
+            refreshLeaderRanking(true),
+            refreshTrainerRanking(true),
+            refreshStlMembers(true),
+          ]);
           showMsg('Member removed');
           setShowConfirm(null);
         } catch (err) {
@@ -3101,10 +4130,34 @@ export default function App() {
   };
 
   const addSTLMember = async (name: string, target?: number) => {
+    const trimmed = name.trim();
+    const cleanNew = normalizeName(trimmed);
+    if (!trimmed || !cleanNew) return;
     try {
+      const existingStl = stlMembers.find((s) => normalizeName(s.name) === cleanNew);
+      if (existingStl) {
+        if (target && target > 0) {
+          await updateDoc(doc(db, 'stlMembers', existingStl.id), { target });
+          await refreshStlMembers(true);
+          showMsg(`${existingStl.name} target updated!`);
+        } else {
+          showMsg(`${existingStl.name} ইতিমধ্যেই STL তালিকায় আছেন!`, 'info');
+        }
+        return;
+      }
+
+      const matchingApprovedStl = approvedUsers.find(
+        (u) =>
+          (u.position === 'STL' || u.position === 'Senior Team Leader') &&
+          normalizeName(u.fullName) === cleanNew
+      );
+
       await addDoc(collection(db, 'stlMembers'), {
-        name: name.trim(),
+        name: trimmed,
         target: target || 0,
+        whatsapp: matchingApprovedStl?.whatsapp || '',
+        profilePic: matchingApprovedStl?.profilePic || '',
+        assignedTLs: [],
         createdAt: serverTimestamp(),
       });
       await refreshStlMembers(true);
@@ -3128,9 +4181,15 @@ export default function App() {
     try {
       let realDocId = id;
       if (id.startsWith('user-')) {
-        const userStl = approvedUsers.find((u) => `user-${u.whatsapp}` === id);
+        const userStl = approvedUsers.find(
+          (u) => `user-${u.whatsapp}` === id || normalizeWhatsapp(u.whatsapp) === normalizeWhatsapp(id.replace(/^user-/, ''))
+        );
+        const userWa = normalizeWhatsapp(userStl?.whatsapp);
+        const userNameKey = normalizeName(userStl?.fullName || '');
         const existingDoc = stlMembers.find(
-          (s) => s.name.trim().toLowerCase() === (userStl?.fullName.trim().toLowerCase() || '')
+          (s) =>
+            (userWa && normalizeWhatsapp(s.whatsapp) === userWa) ||
+            (userNameKey && normalizeName(s.name) === userNameKey)
         );
         if (existingDoc) {
           realDocId = existingDoc.id;
@@ -3158,18 +4217,38 @@ export default function App() {
 
   const saveStlAssignments = async (stlId: string, assignedTlIds: string[]) => {
     try {
+      const cleanTlIds = Array.from(
+        new Set(
+          assignedTlIds.filter((tid) => {
+            if (!tid || !tid.trim()) return false;
+            return members.some(
+              (m) =>
+                m.type === 'leader' &&
+                (m.id === tid ||
+                  (normalizeName(m.name) && normalizeName(m.name) === normalizeName(tid)))
+            );
+          })
+        )
+      );
+
       let realDocId = stlId;
       if (stlId.startsWith('user-')) {
-        const userStl = approvedUsers.find((u) => `user-${u.whatsapp}` === stlId);
+        const userStl = approvedUsers.find(
+          (u) => `user-${u.whatsapp}` === stlId || normalizeWhatsapp(u.whatsapp) === normalizeWhatsapp(stlId.replace(/^user-/, ''))
+        );
+        const userWa = normalizeWhatsapp(userStl?.whatsapp);
+        const userNameKey = normalizeName(userStl?.fullName || '');
         const existingDoc = stlMembers.find(
-          (s) => s.name.trim().toLowerCase() === (userStl?.fullName.trim().toLowerCase() || '')
+          (s) =>
+            (userWa && normalizeWhatsapp(s.whatsapp) === userWa) ||
+            (userNameKey && normalizeName(s.name) === userNameKey)
         );
         if (existingDoc) {
           realDocId = existingDoc.id;
         } else if (userStl) {
           const docRef = await addDoc(collection(db, 'stlMembers'), {
             name: userStl.fullName,
-            assignedTLs: assignedTlIds,
+            assignedTLs: cleanTlIds,
             whatsapp: userStl.whatsapp,
             profilePic: userStl.profilePic || '',
             createdAt: serverTimestamp(),
@@ -3178,11 +4257,11 @@ export default function App() {
         }
       }
       if (realDocId && !realDocId.startsWith('user-')) {
-        await updateDoc(doc(db, 'stlMembers', realDocId), { assignedTLs: assignedTlIds });
+        await updateDoc(doc(db, 'stlMembers', realDocId), { assignedTLs: cleanTlIds });
       }
       for (const otherStl of stlMembers) {
         if (otherStl.id !== realDocId && otherStl.assignedTLs?.length) {
-          const filtered = otherStl.assignedTLs.filter((id) => !assignedTlIds.includes(id));
+          const filtered = otherStl.assignedTLs.filter((id) => !cleanTlIds.includes(id));
           if (filtered.length !== otherStl.assignedTLs.length) {
             await updateDoc(doc(db, 'stlMembers', otherStl.id), { assignedTLs: filtered });
           }
@@ -3271,10 +4350,22 @@ export default function App() {
     score: number,
     leads = 0
   ) => {
+    const trimmed = name.trim();
+    const cleanNew = normalizeName(trimmed);
+    if (!trimmed || !cleanNew) return;
     const coll = type === 'leader' ? 'leaderRanking' : 'trainerRanking';
+    const list = type === 'leader' ? leaderRanking : trainerRanking;
+    const existing = list.find((r) => normalizeName(r.name) === cleanNew);
     try {
+      if (existing) {
+        await updateDoc(doc(db, coll, existing.id), { score, leads });
+        if (type === 'leader') refreshLeaderRanking(true);
+        else refreshTrainerRanking(true);
+        showMsg(`${existing.name} ranking updated!`);
+        return;
+      }
       await addDoc(collection(db, coll), {
-        name: name.trim(),
+        name: trimmed,
         score,
         leads,
         createdAt: serverTimestamp(),
@@ -3333,6 +4424,27 @@ export default function App() {
     }
   };
 
+  const dedupedApprovedUsers = useMemo(
+    () => deduplicateApprovedUsers(approvedUsers),
+    [approvedUsers]
+  );
+  const dedupedMembers = useMemo(
+    () => deduplicateMembers(members, results),
+    [members, results]
+  );
+  const dedupedLeaderRanking = useMemo(
+    () => deduplicateRankingMembers(leaderRanking),
+    [leaderRanking]
+  );
+  const dedupedTrainerRanking = useMemo(
+    () => deduplicateRankingMembers(trainerRanking),
+    [trainerRanking]
+  );
+  const dedupedStlMembers = useMemo(
+    () => deduplicateStlMembers(stlMembers, dedupedApprovedUsers),
+    [stlMembers, dedupedApprovedUsers]
+  );
+
   // Derived Stats & Rankings
   const {
     stats,
@@ -3359,16 +4471,15 @@ export default function App() {
       return t === 'trainer' || t === 'team trainer';
     };
 
-    const allLeaders = members
+    const allLeaders = dedupedMembers
       .filter(isLeaderMember)
       .map((m) => {
         const cleanM = normalizeName(m.name);
-        const cleanMWa = (m.whatsapp || '').replace(/\s+/g, '');
-        const rankingEntry = leaderRanking.find(
+        const cleanMWa = normalizeWhatsapp(m.whatsapp || '');
+        const rankingEntry = dedupedLeaderRanking.find(
           (r) =>
             r.id === m.id ||
-            (cleanMWa && (r.id === cleanMWa || ((r as any).whatsapp && (r as any).whatsapp.replace(/\s+/g, '') === cleanMWa))) ||
-            (r.name && r.name.trim().toLowerCase() === m.name.trim().toLowerCase()) ||
+            (cleanMWa && (r.id === cleanMWa || normalizeWhatsapp((r as any).whatsapp) === cleanMWa)) ||
             (cleanM && r.name && normalizeName(r.name) === cleanM)
         );
         const res =
@@ -3391,16 +4502,15 @@ export default function App() {
         };
       });
 
-    const allTrainers = members
+    const allTrainers = dedupedMembers
       .filter(isTrainerMember)
       .map((m) => {
         const cleanM = normalizeName(m.name);
-        const cleanMWa = (m.whatsapp || '').replace(/\s+/g, '');
-        const rankingEntry = trainerRanking.find(
+        const cleanMWa = normalizeWhatsapp(m.whatsapp || '');
+        const rankingEntry = dedupedTrainerRanking.find(
           (r) =>
             r.id === m.id ||
-            (cleanMWa && (r.id === cleanMWa || ((r as any).whatsapp && (r as any).whatsapp.replace(/\s+/g, '') === cleanMWa))) ||
-            (r.name && r.name.trim().toLowerCase() === m.name.trim().toLowerCase()) ||
+            (cleanMWa && (r.id === cleanMWa || normalizeWhatsapp((r as any).whatsapp) === cleanMWa)) ||
             (cleanM && r.name && normalizeName(r.name) === cleanM)
         );
         const res =
@@ -3458,18 +4568,16 @@ export default function App() {
 
     // Merge any ranking entries that aren't in members yet so Leaderboard Top 3 & Elite stay complete
     const mergedLeadersForRanking = [...allLeaders];
-    leaderRanking.forEach((r) => {
+    dedupedLeaderRanking.forEach((r) => {
       const cleanR = normalizeName(r.name || '');
-      const cleanRWa = ((r as any).whatsapp || '').replace(/\s+/g, '');
+      const cleanRWa = normalizeWhatsapp((r as any).whatsapp || '');
       const exists = mergedLeadersForRanking.some(
         (m) =>
           m.id === r.id ||
-          (cleanRWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanRWa) ||
-          (m.whatsapp && r.id === m.whatsapp.replace(/\s+/g, '')) ||
-          (r.name && m.name.trim().toLowerCase() === r.name.trim().toLowerCase()) ||
+          (cleanRWa && (normalizeWhatsapp(m.whatsapp) === cleanRWa || r.id === cleanRWa)) ||
           (cleanR && normalizeName(m.name) === cleanR)
       );
-      if (!exists) {
+      if (!exists && !isRawGeneratedId(r.name)) {
         const res =
           results[r.id] ||
           (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
@@ -3494,18 +4602,16 @@ export default function App() {
     });
 
     const mergedTrainersForRanking = [...allTrainers];
-    trainerRanking.forEach((r) => {
+    dedupedTrainerRanking.forEach((r) => {
       const cleanR = normalizeName(r.name || '');
-      const cleanRWa = ((r as any).whatsapp || '').replace(/\s+/g, '');
+      const cleanRWa = normalizeWhatsapp((r as any).whatsapp || '');
       const exists = mergedTrainersForRanking.some(
         (m) =>
           m.id === r.id ||
-          (cleanRWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanRWa) ||
-          (m.whatsapp && r.id === m.whatsapp.replace(/\s+/g, '')) ||
-          (r.name && m.name.trim().toLowerCase() === r.name.trim().toLowerCase()) ||
+          (cleanRWa && (normalizeWhatsapp(m.whatsapp) === cleanRWa || r.id === cleanRWa)) ||
           (cleanR && normalizeName(m.name) === cleanR)
       );
-      if (!exists) {
+      if (!exists && !isRawGeneratedId(r.name)) {
         const res =
           results[r.id] ||
           (cleanRWa ? results[cleanRWa] || results[`member_${cleanRWa}`] : undefined);
@@ -3530,23 +4636,21 @@ export default function App() {
     });
 
     // Fallback: include active Team Trainers & Team Leaders from approvedUsers if ranking/members lacked them
-    approvedUsers.forEach((u) => {
+    dedupedApprovedUsers.forEach((u) => {
       if (u.status === 'blocked') return;
       const pos = (u.position || '').toLowerCase().trim();
       const cleanU = normalizeName(u.fullName);
-      const cleanUWa = (u.whatsapp || '').replace(/\s+/g, '');
+      const cleanUWa = normalizeWhatsapp(u.whatsapp || '');
       if (pos === 'team trainer' || pos === 'trainer') {
         const exists = mergedTrainersForRanking.some(
           (m) =>
-            (cleanUWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanUWa) ||
-            m.name.trim().toLowerCase() === u.fullName.trim().toLowerCase() ||
+            (cleanUWa && normalizeWhatsapp(m.whatsapp) === cleanUWa) ||
             (cleanU && normalizeName(m.name) === cleanU)
         );
         if (!exists) {
-          const trainerRankMatch = trainerRanking.find(
+          const trainerRankMatch = dedupedTrainerRanking.find(
             (r) =>
-              (cleanUWa && ((r as any).whatsapp === cleanUWa || r.id === cleanUWa)) ||
-              (r.name && r.name.trim().toLowerCase() === u.fullName.trim().toLowerCase()) ||
+              (cleanUWa && (normalizeWhatsapp((r as any).whatsapp) === cleanUWa || r.id === cleanUWa)) ||
               (cleanU && r.name && normalizeName(r.name) === cleanU)
           );
           mergedTrainersForRanking.push({
@@ -3570,15 +4674,13 @@ export default function App() {
       } else if (pos === 'team leader') {
         const exists = mergedLeadersForRanking.some(
           (m) =>
-            (cleanUWa && m.whatsapp && m.whatsapp.replace(/\s+/g, '') === cleanUWa) ||
-            m.name.trim().toLowerCase() === u.fullName.trim().toLowerCase() ||
+            (cleanUWa && normalizeWhatsapp(m.whatsapp) === cleanUWa) ||
             (cleanU && normalizeName(m.name) === cleanU)
         );
         if (!exists) {
-          const leaderRankMatch = leaderRanking.find(
+          const leaderRankMatch = dedupedLeaderRanking.find(
             (r) =>
-              (cleanUWa && ((r as any).whatsapp === cleanUWa || r.id === cleanUWa)) ||
-              (r.name && r.name.trim().toLowerCase() === u.fullName.trim().toLowerCase()) ||
+              (cleanUWa && (normalizeWhatsapp((r as any).whatsapp) === cleanUWa || r.id === cleanUWa)) ||
               (cleanU && r.name && normalizeName(r.name) === cleanU)
           );
           mergedLeadersForRanking.push({
@@ -3631,12 +4733,12 @@ export default function App() {
         allSorted[0]?.result?.submitted && allSorted[0]?.result?.convert > 0 ? allSorted[0] : null,
       sortedLeaders: sortedL,
       sortedTrainers: sortedT,
-      sortedLeaderRanking: [...leaderRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
-      sortedTrainerRanking: [...trainerRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
+      sortedLeaderRanking: [...dedupedLeaderRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
+      sortedTrainerRanking: [...dedupedTrainerRanking].sort((a, b) => (b.score || 0) - (a.score || 0)),
       sortedLeadersByRanking: sortedLR,
       sortedTrainersByRanking: sortedTR,
     };
-  }, [members, results, leaderRanking, trainerRanking, approvedUsers]);
+  }, [dedupedMembers, results, dedupedLeaderRanking, dedupedTrainerRanking, dedupedApprovedUsers]);
 
   const myUserStats = useMemo(() => {
     return computeUserSubmissionStats(currentAuthUser?.whatsapp || '', myMember?.id);
@@ -3727,8 +4829,9 @@ export default function App() {
           onLogin={loginUser}
           onRegister={registerUser}
           onAdminLogin={verifyAdminCredentials}
+          onBiometricLogin={handleBiometricLogin}
           showMsg={showMsg}
-          availableTeamLeaders={members.filter((m) => m.type === 'leader').map((m) => m.name)}
+          availableTeamLeaders={dedupedMembers.filter((m) => m.type === 'leader').map((m) => m.name)}
         />
         <Toast toast={toast} onClose={() => setToast(null)} />
       </>
@@ -3802,8 +4905,8 @@ export default function App() {
             stats={stats}
             config={config}
             results={results}
-            members={members}
-            approvedUsers={approvedUsers}
+            members={dedupedMembers}
+            approvedUsers={dedupedApprovedUsers}
             topLeader={topLeader}
             topTrainer={topTrainer}
             topOverall={topOverall}
@@ -3818,12 +4921,33 @@ export default function App() {
         )}
 
         {userTab === 'submit' && (
-          <div className="space-y-6 animate-fade-in">
-            {currentAuthUser && (
+          <div className="space-y-7 animate-fade-in">
+            {/* Formal Workspace Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+                  Daily Result Workspace
+                </h1>
+                <p className="text-xs text-[#64748B] mt-0.5 font-mono tabular-nums">
+                  {format(new Date(), 'EEEE, d MMMM yyyy')} · Live Team Submission &amp; STL Standings
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleCopyAllResults}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap"
+                >
+                  <Copy size={14} /> Copy All Results
+                </button>
+              )}
+            </div>
+
+            {(currentAuthUser || isAdmin) && (
               <UserQuickSubmitCard
                 currentAuthUser={currentAuthUser}
                 myMember={myMember as any}
-                members={members as any}
+                members={dedupedMembers as any}
                 results={results}
                 isTimerActive={config.timerActive}
                 timerEndTime={config.timerEndTime}
@@ -3833,62 +4957,46 @@ export default function App() {
             )}
 
             <StlWiseResultSection
-              stlMembers={stlMembers}
-              registeredUsers={approvedUsers}
-              teamLeaders={members.filter((m) => m.type === 'leader') as any}
-              leaderRanking={leaderRanking as any}
+              stlMembers={dedupedStlMembers}
+              registeredUsers={dedupedApprovedUsers}
+              teamLeaders={dedupedMembers.filter((m) => m.type === 'leader') as any}
+              leaderRanking={dedupedLeaderRanking as any}
               results={results}
             />
 
-            {isAdmin && (
-              <div className="fintech-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xs font-extrabold text-[#0F172A]">Quick Result Export</h3>
-                  <p className="text-[11px] text-[#64748B]">
-                    Copy today&apos;s performance report for all leaders and trainers in one click
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyAllResults}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-                >
-                  <Copy size={14} /> Copy All Results
-                </button>
-              </div>
-            )}
+            <div className="space-y-8 pt-1">
+              <Board
+                title="Team Leader Result Board"
+                icon={<Crown size={18} />}
+                members={sortedLeaders}
+                results={results}
+                timerActive={config.timerActive}
+                onSubmit={submitResult}
+                accentColor="gold"
+                approvedUsers={dedupedApprovedUsers}
+                isAdmin={isAdmin}
+                currentMemberId={myMember?.id || null}
+                computeUserSubmissionStats={computeUserSubmissionStats}
+                onUpdateTarget={updateMemberTarget}
+                currentAuthUser={currentAuthUser}
+              />
 
-            <Board
-              title="Team Leader Result Board"
-              icon={<Crown size={18} />}
-              members={sortedLeaders}
-              results={results}
-              timerActive={config.timerActive}
-              onSubmit={submitResult}
-              accentColor="gold"
-              approvedUsers={approvedUsers}
-              isAdmin={isAdmin}
-              currentMemberId={myMember?.id || null}
-              computeUserSubmissionStats={computeUserSubmissionStats}
-              onUpdateTarget={updateMemberTarget}
-              currentAuthUser={currentAuthUser}
-            />
-
-            <Board
-              title="Team Trainer Result Board"
-              icon={<Award size={18} />}
-              members={sortedTrainers}
-              results={results}
-              timerActive={config.timerActive}
-              onSubmit={submitResult}
-              accentColor="blue"
-              approvedUsers={approvedUsers}
-              isAdmin={isAdmin}
-              currentMemberId={myMember?.id || null}
-              computeUserSubmissionStats={computeUserSubmissionStats}
-              onUpdateTarget={updateMemberTarget}
-              currentAuthUser={currentAuthUser}
-            />
+              <Board
+                title="Team Trainer Result Board"
+                icon={<Award size={18} />}
+                members={sortedTrainers}
+                results={results}
+                timerActive={config.timerActive}
+                onSubmit={submitResult}
+                accentColor="blue"
+                approvedUsers={dedupedApprovedUsers}
+                isAdmin={isAdmin}
+                currentMemberId={myMember?.id || null}
+                computeUserSubmissionStats={computeUserSubmissionStats}
+                onUpdateTarget={updateMemberTarget}
+                currentAuthUser={currentAuthUser}
+              />
+            </div>
           </div>
         )}
 
@@ -3910,8 +5018,8 @@ export default function App() {
             )}
 
             <AllMembersSubmissionSheet
-              approvedUsers={approvedUsers}
-              members={members}
+              approvedUsers={dedupedApprovedUsers}
+              members={dedupedMembers}
               userBalances={userBalances}
               computeUserSubmissionStats={computeUserSubmissionStats}
               currentAuthUser={currentAuthUser}
@@ -4002,6 +5110,23 @@ export default function App() {
         onOpenNotice={() => setShowNoticeModal(true)}
         onOpenPicking={() => setShowPickingModal(true)}
         onOpenSocials={() => setShowSocialsModal(true)}
+        onOpenSecurity={() => setShowSecurityModal(true)}
+        onOpenInstallApps={() => {
+          if (isStandalone) {
+            showMsg('অ্যাপটি ইতিমধ্যে আপনার ফোনে ইনস্টল করা আছে!', 'info');
+            return;
+          }
+          setForceInstallModal(true);
+          setShowInstallModal(true);
+        }}
+        biometricEnabled={(() => {
+          const role = isAdmin ? 'admin' : 'user';
+          const b = getBiometricBinding(role);
+          if (!b?.enabled) return false;
+          if (isAdmin) return true;
+          return Boolean(currentAuthUser?.whatsapp && b.whatsapp === currentAuthUser.whatsapp);
+        })()}
+        isAppStandalone={isStandalone}
         onToggleStlAuth={() => {
           if (stlAuthenticated) {
             setStlAuthenticated(false);
@@ -4022,12 +5147,12 @@ export default function App() {
             onClose={() => setShowAdminPanel(false)}
             onLogout={logout}
             config={config}
-            members={members}
+            members={dedupedMembers}
             sortedLeaders={sortedLeaders}
             sortedTrainers={sortedTrainers}
             results={results}
             quickLinks={quickLinks}
-            stlMembers={stlMembers}
+            stlMembers={dedupedStlMembers}
             stlAttendance={stlAttendance}
             demoMembers={demoMembers}
             demoAttendance={demoAttendance}
@@ -4035,10 +5160,10 @@ export default function App() {
             attendanceRecords={attendanceRecords}
             applications={applications}
             pickingSchedule={pickingSchedule}
-            leaderRanking={leaderRanking}
-            trainerRanking={trainerRanking}
+            leaderRanking={dedupedLeaderRanking}
+            trainerRanking={dedupedTrainerRanking}
             pendingUsers={pendingUsers}
-            approvedUsers={approvedUsers}
+            approvedUsers={dedupedApprovedUsers}
             userBalances={userBalances}
             auditLogs={auditLogs}
             showMsg={showMsg}
@@ -4048,6 +5173,11 @@ export default function App() {
             stopTimer={stopTimer}
             clearResults={clearResults}
             updateAutoTimer={async (enabled, time) => {
+              setConfig((prev) => {
+                const next = { ...prev, autoTimerEnabled: enabled, autoTimerTime: time };
+                writeCacheWithTTL('unity_cache_config', next);
+                return next;
+              });
               await updateDoc(doc(db, 'config', 'global'), {
                 autoTimerEnabled: enabled,
                 autoTimerTime: time,
@@ -4338,8 +5468,8 @@ export default function App() {
           members={sortedLeadersByRanking as any}
           allLeaders={sortedLeadersByRanking as any}
           allTrainers={sortedTrainersByRanking as any}
-          approvedUsers={approvedUsers}
-          rosterMembers={members}
+          approvedUsers={dedupedApprovedUsers}
+          rosterMembers={dedupedMembers}
           results={results}
           customLogo={config.customLogo}
           onClose={() => setShowLeaderRankingModal(false)}
@@ -4354,8 +5484,8 @@ export default function App() {
           members={sortedTrainersByRanking as any}
           allLeaders={sortedLeadersByRanking as any}
           allTrainers={sortedTrainersByRanking as any}
-          approvedUsers={approvedUsers}
-          rosterMembers={members}
+          approvedUsers={dedupedApprovedUsers}
+          rosterMembers={dedupedMembers}
           results={results}
           customLogo={config.customLogo}
           onClose={() => setShowTrainerRankingModal(false)}
@@ -4368,8 +5498,8 @@ export default function App() {
           onClose={() => setShowOverallStatsModal(false)}
           leaders={sortedLeadersByRanking as any}
           trainers={sortedTrainersByRanking as any}
-          approvedUsers={approvedUsers}
-          rosterMembers={members}
+          approvedUsers={dedupedApprovedUsers}
+          rosterMembers={dedupedMembers}
           results={results}
           customLogo={config.customLogo}
         />
@@ -4418,9 +5548,9 @@ export default function App() {
           setSelectedStlForAssign(null);
         }}
         stl={selectedStlForAssign}
-        allStls={stlMembers}
-        teamLeaders={members.filter((m) => m.type === 'leader') as any}
-        leaderRanking={leaderRanking as any}
+        allStls={dedupedStlMembers}
+        teamLeaders={dedupedMembers.filter((m) => m.type === 'leader') as any}
+        leaderRanking={dedupedLeaderRanking as any}
         results={results}
         onSave={saveStlAssignments}
       />
@@ -4429,56 +5559,71 @@ export default function App() {
         <LoginPerformanceModal
           user={authenticatedUser}
           totalConverts={(() => {
-            const uName = (authenticatedUser.fullName || '').trim().toLowerCase();
+            const uWa = normalizeWhatsapp(authenticatedUser.whatsapp);
+            const uNameKey = normalizeName(authenticatedUser.fullName || '');
             const pos = (authenticatedUser.position || '').toLowerCase();
             if (pos.includes('stl') || pos.includes('senior')) {
-              const stl = stlMembers.find(
+              const stl = dedupedStlMembers.find(
                 (s) =>
-                  s.name.trim().toLowerCase() === uName ||
-                  normalizeName(s.name) === normalizeName(authenticatedUser.fullName || '')
+                  (uWa && normalizeWhatsapp(s.whatsapp) === uWa) ||
+                  (uNameKey && normalizeName(s.name) === uNameKey)
               );
               if (stl?.assignedTLs) {
                 let sum = 0;
+                const seenTL = new Set<string>();
                 stl.assignedTLs.forEach((idOrName) => {
                   const cleanIdOrName = normalizeName(idOrName);
-                  const m = members.find(
-                    (x) => x.id === idOrName || normalizeName(x.name) === cleanIdOrName
+                  const m = dedupedMembers.find(
+                    (x) =>
+                      x.type === 'leader' &&
+                      (x.id === idOrName || (cleanIdOrName && normalizeName(x.name) === cleanIdOrName))
                   );
+                  const rankMatch = dedupedLeaderRanking.find(
+                    (r) =>
+                      !isRawGeneratedId(r.name) &&
+                      (r.id === idOrName || (cleanIdOrName && normalizeName(r.name) === cleanIdOrName))
+                  );
+                  if (!m && !rankMatch) return;
                   const d = resolveTLConvertData(
                     idOrName,
-                    members.filter((x) => x.type === 'leader') as any,
-                    leaderRanking as any,
+                    dedupedMembers.filter((x) => x.type === 'leader') as any,
+                    dedupedLeaderRanking as any,
                     results,
                     m as any
                   );
+                  if (!d.name || isRawGeneratedId(d.name)) return;
+                  const k = normalizeName(d.name);
+                  if (!k || seenTL.has(k)) return;
+                  seenTL.add(k);
                   sum += d.convert;
                 });
                 return sum;
               }
               return 0;
             }
-            const match = [...leaderRanking, ...trainerRanking].find(
+            const match = [...dedupedLeaderRanking, ...dedupedTrainerRanking].find(
               (r) =>
-                r.name.trim().toLowerCase() === uName ||
-                normalizeName(r.name) === normalizeName(authenticatedUser.fullName || '')
+                (uWa && normalizeWhatsapp((r as any).whatsapp) === uWa) ||
+                (uNameKey && normalizeName(r.name) === uNameKey)
             );
             return match?.score || 0;
           })()}
           monthlyTarget={(() => {
-            const uName = (authenticatedUser.fullName || '').trim().toLowerCase();
+            const uWa = normalizeWhatsapp(authenticatedUser.whatsapp);
+            const uNameKey = normalizeName(authenticatedUser.fullName || '');
             const pos = (authenticatedUser.position || '').toLowerCase();
             if (pos.includes('stl') || pos.includes('senior')) {
-              const stl = stlMembers.find(
+              const stl = dedupedStlMembers.find(
                 (s) =>
-                  s.name.trim().toLowerCase() === uName ||
-                  normalizeName(s.name) === normalizeName(authenticatedUser.fullName || '')
+                  (uWa && normalizeWhatsapp(s.whatsapp) === uWa) ||
+                  (uNameKey && normalizeName(s.name) === uNameKey)
               );
               return stl?.target || 30;
             }
-            const mem = members.find(
+            const mem = dedupedMembers.find(
               (m) =>
-                m.name.trim().toLowerCase() === uName ||
-                normalizeName(m.name) === normalizeName(authenticatedUser.fullName || '')
+                (uWa && normalizeWhatsapp(m.whatsapp) === uWa) ||
+                (uNameKey && normalizeName(m.name) === uNameKey)
             );
             return mem?.target || 30;
           })()}
@@ -4510,10 +5655,24 @@ export default function App() {
         />
       )}
 
+      <SecurityModal
+        isOpen={showSecurityModal}
+        onClose={() => {
+          setShowSecurityModal(false);
+          setBiometricTick((t) => t + 1);
+        }}
+        isAdmin={isAdmin}
+        currentAuthUser={currentAuthUser}
+        onSyncBiometricState={syncBiometricState}
+        showMsg={showMsg}
+      />
+
       <PWAInstallModal
-        isOpen={showInstallModal && !isInstalled && !isStandalone}
+        isOpen={showInstallModal && (forceInstallModal || (!isInstalled && !isStandalone))}
+        forceShow={forceInstallModal}
         onClose={() => {
           setShowInstallModal(false);
+          setForceInstallModal(false);
           if (pendingPerformanceModal && authenticatedUser) {
             setPendingPerformanceModal(false);
             setShowLoginPerformanceModal(true);
@@ -4521,6 +5680,7 @@ export default function App() {
         }}
         onInstalled={() => {
           setShowInstallModal(false);
+          setForceInstallModal(false);
           showMsg('অ্যাপটি ফোনের হোম স্ক্রিনে সফলভাবে যুক্ত হয়েছে!', 'success');
           if (pendingPerformanceModal && authenticatedUser) {
             setPendingPerformanceModal(false);

@@ -60,6 +60,11 @@ import {
   compressImageFile,
   copyTextToClipboard,
   generateResultExportText,
+  normalizeName,
+  normalizeWhatsapp,
+  deduplicateMembers,
+  deduplicateRankingMembers,
+  deduplicateApprovedUsers,
 } from '../utils/helpers';
 
 export const PasswordDisplay = ({ password }: { password: string }) => {
@@ -771,12 +776,14 @@ export const AdminSection = ({
   const [target, setTarget] = useState('30');
   const [editingTargets, setEditingTargets] = useState<Record<string, string>>({});
 
+  const dedupedMembers = useMemo(() => deduplicateMembers(members), [members]);
+
   return (
     <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-3">
       <div className="flex items-center gap-2">
         <UserPlus size={16} className="text-[#0B4F9C]" />
         <h4 className="text-xs font-bold text-[#0F172A]">
-          {title} ({members.length})
+          {title} ({dedupedMembers.length})
         </h4>
       </div>
 
@@ -812,7 +819,7 @@ export const AdminSection = ({
       </div>
 
       <div className="space-y-1.5 max-h-56 overflow-y-auto custom-scrollbar">
-        {members.map((m) => (
+        {dedupedMembers.map((m) => (
           <div
             key={m.id}
             className="flex items-center justify-between gap-2 p-2.5 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB]"
@@ -1117,13 +1124,15 @@ export const RankingSection = ({
   const [score, setScore] = useState('0');
   const [leads, setLeads] = useState('0');
 
+  const dedupedMembers = useMemo(() => deduplicateRankingMembers(members), [members]);
+
   return (
     <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Icon size={16} className={colorClass} />
           <h4 className="text-xs font-bold text-[#0F172A] truncate">
-            {title} ({members.length})
+            {title} ({dedupedMembers.length})
           </h4>
         </div>
         <button
@@ -1171,7 +1180,7 @@ export const RankingSection = ({
       </div>
 
       <div className="space-y-1.5 max-h-56 overflow-y-auto custom-scrollbar">
-        {members.map((m, idx) => (
+        {dedupedMembers.map((m, idx) => (
           <div
             key={m.id}
             className="flex items-center justify-between gap-2 p-2.5 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB]"
@@ -1241,15 +1250,17 @@ export const UserManagementSection = ({
   const [editingPass, setEditingPass] = useState<{ wa: string; pass: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const dedupedApproved = useMemo(() => deduplicateApprovedUsers(approved), [approved]);
+
   const filteredApproved = useMemo(
     () =>
-      approved.filter(
+      dedupedApproved.filter(
         (u) =>
           u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
           u.whatsapp.includes(searchTerm) ||
           u.position.toLowerCase().includes(searchTerm.toLowerCase())
       ),
-    [approved, searchTerm]
+    [dedupedApproved, searchTerm]
   );
 
   return (
@@ -1298,7 +1309,7 @@ export const UserManagementSection = ({
       <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span className="text-xs font-bold text-[#0F172A]">
-            Approved Members ({approved.length})
+            Approved Members ({dedupedApproved.length})
           </span>
           <div className="relative">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
@@ -1686,34 +1697,47 @@ export const BalanceManagementSection = ({
 
   const allUserList = useMemo(() => {
     const list: { key: string; whatsapp: string; name: string; position: string; memberId?: string }[] = [];
-    const seen = new Set<string>();
-    approvedUsers.forEach((u) => {
-      const cleanWa = (u.whatsapp || '').replace(/\s+/g, '');
-      seen.add(u.fullName.trim().toLowerCase());
-      const m = members.find(
+    const seenNames = new Set<string>();
+    const seenWas = new Set<string>();
+
+    const dedupedUsers = deduplicateApprovedUsers(approvedUsers);
+    const dedupedMembers = deduplicateMembers(members, undefined, false);
+
+    dedupedUsers.forEach((u) => {
+      const cleanWa = normalizeWhatsapp(u.whatsapp || '');
+      const cleanName = normalizeName(u.fullName || '');
+      if (cleanWa) seenWas.add(cleanWa);
+      if (cleanName) seenNames.add(cleanName);
+
+      const m = dedupedMembers.find(
         (x) =>
-          x.name.trim().toLowerCase() === u.fullName.trim().toLowerCase() ||
-          (cleanWa && x.whatsapp && x.whatsapp.replace(/\s+/g, '') === cleanWa)
+          (cleanWa && normalizeWhatsapp(x.whatsapp) === cleanWa) ||
+          (cleanName && normalizeName(x.name) === cleanName)
       );
       list.push({
         key: cleanWa || m?.id || u.whatsapp,
-        whatsapp: cleanWa,
+        whatsapp: cleanWa || u.whatsapp || '',
         name: u.fullName,
         position: u.position,
         memberId: m?.id,
       });
     });
-    members.forEach((m) => {
-      if (!seen.has(m.name.trim().toLowerCase())) {
-        const cleanWa = (m.whatsapp || '').replace(/\s+/g, '');
-        list.push({
-          key: cleanWa || m.id,
-          whatsapp: cleanWa,
-          name: m.name,
-          position: m.type === 'leader' ? 'Team Leader' : 'Team Trainer',
-          memberId: m.id,
-        });
-      }
+
+    dedupedMembers.forEach((m) => {
+      const cleanWa = normalizeWhatsapp(m.whatsapp || '');
+      const cleanName = normalizeName(m.name || '');
+      if (cleanWa && seenWas.has(cleanWa)) return;
+      if (cleanName && seenNames.has(cleanName)) return;
+      if (cleanWa) seenWas.add(cleanWa);
+      if (cleanName) seenNames.add(cleanName);
+
+      list.push({
+        key: cleanWa || m.id,
+        whatsapp: cleanWa,
+        name: m.name,
+        position: m.type === 'leader' ? 'Team Leader' : 'Team Trainer',
+        memberId: m.id,
+      });
     });
     return list;
   }, [approvedUsers, members]);

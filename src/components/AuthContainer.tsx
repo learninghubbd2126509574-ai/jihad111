@@ -17,8 +17,10 @@ import {
   CheckCircle2,
   Copy,
   Clock,
+  Fingerprint,
 } from 'lucide-react';
 import { PhoneKeypad, PasswordKeyboard } from './VirtualAuthKeypad';
+import { BiometricBinding, getBiometricBinding } from '../utils/biometricAuth';
 
 interface AuthContainerProps {
   customLogo?: string;
@@ -32,6 +34,7 @@ interface AuthContainerProps {
     teamLeader?: string;
   }) => Promise<boolean>;
   onAdminLogin: (pass: string) => Promise<void> | void;
+  onBiometricLogin?: (role: 'user' | 'admin') => Promise<boolean>;
   showMsg?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   availableTeamLeaders?: string[];
 }
@@ -41,6 +44,7 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   onLogin,
   onRegister,
   onAdminLogin,
+  onBiometricLogin,
   showMsg,
 }) => {
   const [mode, setMode] = useState<'login' | 'admin' | 'register'>('login');
@@ -54,6 +58,13 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
   const [activeKeypad, setActiveKeypad] = useState<'phone' | 'password' | 'admin' | null>(null);
   const [rememberMe, setRememberMe] = useState(true);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [biometricLoading, setBiometricLoading] = useState(false);
+  const [userBioBinding, setUserBioBinding] = useState<BiometricBinding | null>(() =>
+    getBiometricBinding('user')
+  );
+  const [adminBioBinding, setAdminBioBinding] = useState<BiometricBinding | null>(() =>
+    getBiometricBinding('admin')
+  );
 
   const [registrationInvoice, setRegistrationInvoice] = useState<{
     fullName: string;
@@ -82,6 +93,18 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
 
   const notify = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
     if (showMsg) showMsg(msg, type);
+  };
+
+  const handleBiometricClick = async (role: 'user' | 'admin') => {
+    if (!onBiometricLogin || biometricLoading) return;
+    setBiometricLoading(true);
+    try {
+      await onBiometricLogin(role);
+    } finally {
+      setUserBioBinding(getBiometricBinding('user'));
+      setAdminBioBinding(getBiometricBinding('admin'));
+      setBiometricLoading(false);
+    }
   };
 
   const handleSaveAccount = () => {
@@ -290,14 +313,42 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-sm rounded-xl active:scale-[0.99] transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>{loading ? 'Verifying...' : 'Sign In as Admin'}</span>
-              {!loading && <ArrowRight size={16} />}
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={loading || biometricLoading}
+                className="flex-1 py-3 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-sm rounded-xl active:scale-[0.99] transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{loading ? 'Verifying...' : 'Sign In as Admin'}</span>
+                {!loading && <ArrowRight size={16} />}
+              </button>
+              <button
+                type="button"
+                disabled={loading || biometricLoading}
+                onClick={() => handleBiometricClick('admin')}
+                aria-label="Admin Fingerprint Login"
+                title="ফিঙ্গারপ্রিন্ট দিয়ে অ্যাডমিন লগইন করুন"
+                className={`w-12 h-[46px] shrink-0 rounded-xl border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                  adminBioBinding?.enabled
+                    ? 'bg-[#EEF5FF] border-[#0B4F9C] text-[#0B4F9C] hover:bg-[#D6E6FF]'
+                    : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#64748B] hover:border-[#0B4F9C] hover:text-[#0B4F9C]'
+                }`}
+              >
+                <Fingerprint size={22} strokeWidth={1.85} />
+              </button>
+            </div>
+
+            {adminBioBinding?.enabled && (
+              <button
+                type="button"
+                disabled={loading || biometricLoading}
+                onClick={() => handleBiometricClick('admin')}
+                className="w-full py-2 px-3 rounded-xl bg-[#EEF5FF]/70 hover:bg-[#EEF5FF] border border-[#D6E6FF] text-[#0B4F9C] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Fingerprint size={14} />
+                <span>{biometricLoading ? 'যাচাই করা হচ্ছে...' : 'অ্যাডমিন ফিঙ্গারপ্রিন্ট লগইন করুন'}</span>
+              </button>
+            )}
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -495,14 +546,49 @@ export const AuthContainer: React.FC<AuthContainerProps> = ({
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 mt-1 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-sm rounded-xl active:scale-[0.99] transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>{loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
-              {!loading && <ArrowRight size={16} />}
-            </button>
+            <div className="flex items-center gap-2.5 mt-1">
+              <button
+                type="submit"
+                disabled={loading || biometricLoading}
+                className="flex-1 py-3 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-sm rounded-xl active:scale-[0.99] transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
+                {!loading && <ArrowRight size={16} />}
+              </button>
+
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  disabled={loading || biometricLoading}
+                  onClick={() => handleBiometricClick('user')}
+                  aria-label="User Fingerprint Login"
+                  title="ফিঙ্গারপ্রিন্ট দিয়ে অ্যাকাউন্টে লগইন করুন"
+                  className={`w-12 h-[46px] shrink-0 rounded-xl border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                    userBioBinding?.enabled
+                      ? 'bg-[#EEF5FF] border-[#0B4F9C] text-[#0B4F9C] hover:bg-[#D6E6FF]'
+                      : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#64748B] hover:border-[#0B4F9C] hover:text-[#0B4F9C]'
+                  }`}
+                >
+                  <Fingerprint size={22} strokeWidth={1.85} />
+                </button>
+              )}
+            </div>
+
+            {mode === 'login' && userBioBinding?.enabled && (
+              <button
+                type="button"
+                disabled={loading || biometricLoading}
+                onClick={() => handleBiometricClick('user')}
+                className="w-full py-2 px-3 rounded-xl bg-[#EEF5FF]/70 hover:bg-[#EEF5FF] border border-[#D6E6FF] text-[#0B4F9C] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Fingerprint size={14} />
+                <span>
+                  {biometricLoading
+                    ? 'ফিঙ্গারপ্রিন্ট যাচাই হচ্ছে...'
+                    : `ফিঙ্গারপ্রিন্ট লগইন (${userBioBinding.userName})`}
+                </span>
+              </button>
+            )}
 
             <div className="text-center pt-1">
               <p className="text-xs text-[#64748B]">

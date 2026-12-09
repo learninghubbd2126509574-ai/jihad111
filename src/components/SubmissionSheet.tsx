@@ -30,6 +30,12 @@ import {
   SubmissionLog,
   Config
 } from '../types';
+import {
+  normalizeName,
+  normalizeWhatsapp,
+  deduplicateApprovedUsers,
+  deduplicateMembers,
+} from '../utils/helpers';
 
 export const MonthlySubmissionSummaryCard = ({
   userStats,
@@ -162,48 +168,69 @@ export const AllMembersSubmissionSheet: React.FC<AllMembersSubmissionSheetProps>
       isTrainer: boolean;
     }> = [];
 
-    const addedNames = new Set<string>();
+    const dedupedUsers = deduplicateApprovedUsers(approvedUsers);
+    const dedupedMembers = deduplicateMembers(members, results, false);
 
-    approvedUsers.forEach(u => {
-      addedNames.add(u.fullName.trim().toLowerCase());
+    const addedNameKeys = new Set<string>();
+    const addedWaKeys = new Set<string>();
+
+    dedupedUsers.forEach(u => {
+      const waKey = normalizeWhatsapp(u.whatsapp);
+      const nameKey = normalizeName(u.fullName);
+      if (waKey) addedWaKeys.add(waKey);
+      if (nameKey) addedNameKeys.add(nameKey);
+
       const isLeader = u.position === 'Team Leader';
       const isTrainer = u.position === 'Team Trainer';
-      const matchedMember = members.find(
-        m => m.name.trim().toLowerCase() === u.fullName.trim().toLowerCase()
+      const matchedMember = dedupedMembers.find(
+        m =>
+          (waKey && normalizeWhatsapp(m.whatsapp) === waKey) ||
+          (nameKey && normalizeName(m.name) === nameKey)
       );
       list.push({
-        key: u.whatsapp,
+        key: waKey || u.whatsapp || nameKey,
         name: u.fullName,
         position: u.position || 'Team Member',
         whatsapp: u.whatsapp,
         memberId: matchedMember?.id,
-        profilePic: u.profilePic,
+        profilePic: u.profilePic || (matchedMember as any)?.profilePic,
         isLeader,
         isTrainer
       });
     });
 
-    members.forEach(m => {
-      if (!addedNames.has(m.name.trim().toLowerCase())) {
-        list.push({
-          key: m.id,
-          name: m.name,
-          position: m.type === 'leader' ? 'Team Leader' : m.type === 'trainer' ? 'Team Trainer' : 'Member',
-          whatsapp: m.whatsapp || '',
-          memberId: m.id,
-          isLeader: m.type === 'leader',
-          isTrainer: m.type === 'trainer'
-        });
-      }
+    dedupedMembers.forEach(m => {
+      const waKey = normalizeWhatsapp(m.whatsapp);
+      const nameKey = normalizeName(m.name);
+      if (waKey && addedWaKeys.has(waKey)) return;
+      if (nameKey && addedNameKeys.has(nameKey)) return;
+      if (waKey) addedWaKeys.add(waKey);
+      if (nameKey) addedNameKeys.add(nameKey);
+
+      list.push({
+        key: m.id,
+        name: m.name,
+        position: m.type === 'leader' ? 'Team Leader' : m.type === 'trainer' ? 'Team Trainer' : 'Member',
+        whatsapp: m.whatsapp || '',
+        memberId: m.id,
+        profilePic: (m as any).profilePic,
+        isLeader: m.type === 'leader',
+        isTrainer: m.type === 'trainer'
+      });
     });
 
     return list;
-  }, [approvedUsers, members]);
+  }, [approvedUsers, members, results]);
 
   const itemsWithStats = useMemo(() => {
     return userList.map(u => {
       const stats = computeUserSubmissionStats ? computeUserSubmissionStats(u.whatsapp, u.memberId) : {};
-      const todaySubmitted = (u.memberId && results[u.memberId]?.submitted) || false;
+      const cleanWa = normalizeWhatsapp(u.whatsapp);
+      const todaySubmitted = Boolean(
+        stats?.isTodaySubmitted ||
+        (u.memberId && results[u.memberId]?.submitted) ||
+        (cleanWa && (results[cleanWa]?.submitted || results[`member_${cleanWa}`]?.submitted))
+      );
       return {
         ...u,
         stats,
@@ -214,7 +241,7 @@ export const AllMembersSubmissionSheet: React.FC<AllMembersSubmissionSheetProps>
 
   const filteredItems = useMemo(() => {
     return itemsWithStats.filter(item => {
-      if (item.position === 'STL') return false;
+      if (item.position === 'STL' || item.position === 'Senior Team Leader') return false;
       const matchesSearch =
         item.name.toLowerCase().includes(search.toLowerCase()) ||
         item.whatsapp.includes(search) ||
@@ -280,10 +307,14 @@ export const AllMembersSubmissionSheet: React.FC<AllMembersSubmissionSheetProps>
           </div>
         ) : (
           filteredItems.map(item => {
+            const authWa = normalizeWhatsapp(currentAuthUser?.whatsapp);
+            const itemWa = normalizeWhatsapp(item.whatsapp);
+            const authName = normalizeName(currentAuthUser?.fullName || '');
+            const itemName = normalizeName(item.name || '');
             const isMe = Boolean(
               currentAuthUser && (
-                (currentAuthUser.whatsapp && item.whatsapp && currentAuthUser.whatsapp.replace(/\s+/g, '') === item.whatsapp.replace(/\s+/g, '')) ||
-                (currentAuthUser.fullName && item.name && currentAuthUser.fullName.trim().toLowerCase() === item.name.trim().toLowerCase())
+                (authWa && itemWa && authWa === itemWa) ||
+                (authName && itemName && authName === itemName)
               )
             );
             const stats = item.stats || {};
@@ -394,12 +425,12 @@ export const UserCalendarModal = ({
   });
 
   const userLogs = useMemo(() => {
-    const cleanName = user.name ? user.name.trim().toLowerCase() : '';
-    const cleanWa = user.whatsapp ? user.whatsapp.replace(/\s+/g, '') : '';
+    const cleanName = normalizeName(user.name || '');
+    const cleanWa = normalizeWhatsapp(user.whatsapp || '');
     return submissionLogs.filter(log => {
       if (user.memberId && log.memberId === user.memberId) return true;
-      if (cleanWa && log.whatsapp && log.whatsapp.replace(/\s+/g, '') === cleanWa) return true;
-      if (cleanName && log.memberName && log.memberName.trim().toLowerCase() === cleanName) return true;
+      if (cleanWa && normalizeWhatsapp(log.whatsapp) === cleanWa) return true;
+      if (cleanName && normalizeName(log.memberName || '') === cleanName) return true;
       return false;
     });
   }, [submissionLogs, user]);
@@ -408,7 +439,7 @@ export const UserCalendarModal = ({
     if (userLogs.length === 0 && (user.whatsapp || user.memberId)) {
       const fetchUserLogs = async () => {
         try {
-          const cleanWa = user.whatsapp ? user.whatsapp.replace(/\s+/g, '') : '';
+          const cleanWa = normalizeWhatsapp(user.whatsapp || '');
           let q;
           if (cleanWa) {
             q = query(collection(db, 'submissionLogs'), where('whatsapp', '==', cleanWa));
@@ -417,8 +448,12 @@ export const UserCalendarModal = ({
           }
           if (q) {
             const snap = await getDocs(q);
-            const fetched: SubmissionLog[] = [];
+            let fetched: SubmissionLog[] = [];
             snap.forEach(d => fetched.push({ id: d.id, ...(d.data() as Record<string, any>) } as SubmissionLog));
+            if (fetched.length === 0 && user.memberId && cleanWa) {
+              const snapById = await getDocs(query(collection(db, 'submissionLogs'), where('memberId', '==', user.memberId)));
+              snapById.forEach(d => fetched.push({ id: d.id, ...(d.data() as Record<string, any>) } as SubmissionLog));
+            }
             setExtraLogs(fetched);
           }
         } catch (err) {
@@ -433,6 +468,8 @@ export const UserCalendarModal = ({
     return userLogs.length > 0 ? userLogs : extraLogs;
   }, [userLogs, extraLogs]);
 
+  const currentMonthKey = format(currentMonth, 'yyyy-MM');
+
   const submittedDatesSet = useMemo(() => {
     const set = new Set<string>();
     allLogs.forEach(l => {
@@ -442,12 +479,18 @@ export const UserCalendarModal = ({
           const subDate = typeof l.submittedAt.toDate === 'function'
             ? l.submittedAt.toDate()
             : new Date(l.submittedAt.seconds ? l.submittedAt.seconds * 1000 : l.submittedAt);
-          set.add(format(subDate, 'yyyy-MM-dd'));
+          if (!isNaN(subDate.getTime())) {
+            set.add(format(subDate, 'yyyy-MM-dd'));
+          }
         } catch (_) {}
       }
     });
     return set;
   }, [allLogs]);
+
+  const submittedInCurrentMonthCount = useMemo(() => {
+    return (Array.from(submittedDatesSet) as string[]).filter(d => d.startsWith(currentMonthKey)).length;
+  }, [submittedDatesSet, currentMonthKey]);
 
   const getDayStatus = (day: Date) => {
     const dateStr = format(day, 'yyyy-MM-dd');
@@ -568,13 +611,26 @@ export const UserCalendarModal = ({
               <div>
                 <p className="text-[11px] text-[#64748B] font-medium">Total Submitted</p>
                 <p className="text-lg font-bold text-[#047857] font-mono tabular-nums">
-                  {submittedDatesSet.size} Days
+                  {submittedInCurrentMonthCount} Days
                 </p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B] font-medium">Missed This Month</p>
                 <p className="text-lg font-bold text-[#DC2626] font-mono tabular-nums">
-                  {Math.max(0, new Date().getDate() - submittedDatesSet.size - 1)} Days
+                  {(() => {
+                    const todayStr = format(new Date(), 'yyyy-MM-dd');
+                    const todayMonthKey = todayStr.slice(0, 7);
+                    const pastDaysElapsed =
+                      currentMonthKey === todayMonthKey
+                        ? Math.max(0, new Date().getDate() - 1)
+                        : currentMonthKey < todayMonthKey
+                          ? endOfMonth(currentMonth).getDate()
+                          : 0;
+                    const pastSubmitted = (Array.from(submittedDatesSet) as string[]).filter(
+                      d => d.startsWith(currentMonthKey) && (currentMonthKey < todayMonthKey || d < todayStr)
+                    ).length;
+                    return Math.max(0, pastDaysElapsed - pastSubmitted);
+                  })()} Days
                 </p>
               </div>
             </div>

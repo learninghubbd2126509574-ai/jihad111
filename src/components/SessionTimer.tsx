@@ -18,7 +18,6 @@ interface SessionTimerProps {
 export const SessionTimerBadge: React.FC<SessionTimerProps> = ({
   timerActive,
   timerEndTime,
-  isAdmin,
   onExpire,
 }) => {
   const [timeLeft, setTimeLeft] = useState<number>(() =>
@@ -29,16 +28,16 @@ export const SessionTimerBadge: React.FC<SessionTimerProps> = ({
   const expiredTriggeredRef = useRef(false);
 
   useEffect(() => {
+    expiredTriggeredRef.current = false;
     if (!timerActive || !timerEndTime) {
       setTimeLeft(0);
-      expiredTriggeredRef.current = false;
       return;
     }
 
     const tick = () => {
-      const rem = Math.max(0, Math.floor((timerEndTime - Date.now()) / 1000));
+      const rem = Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000));
       setTimeLeft(rem);
-      if (rem === 0 && isAdmin && onExpire && !expiredTriggeredRef.current) {
+      if (rem <= 0 && onExpire && !expiredTriggeredRef.current) {
         expiredTriggeredRef.current = true;
         onExpire();
       }
@@ -47,16 +46,10 @@ export const SessionTimerBadge: React.FC<SessionTimerProps> = ({
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [timerActive, timerEndTime, isAdmin, onExpire]);
+  }, [timerActive, timerEndTime, onExpire]);
 
   if (!timerActive || timeLeft <= 0) {
-    return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F6F9] border border-[#E5E7EB] text-[#64748B] text-xs font-semibold">
-        <Clock size={13} strokeWidth={1.75} />
-        <span className="hidden sm:inline">Session Closed</span>
-        <span className="sm:hidden tabular-nums font-mono">00:00</span>
-      </div>
-    );
+    return null;
   }
 
   const isLow = timeLeft < 60;
@@ -82,7 +75,7 @@ export const InlineCountdown: React.FC<{
 }> = ({ timerActive, timerEndTime, className = '' }) => {
   const [timeLeft, setTimeLeft] = useState<number>(() =>
     timerActive && timerEndTime > 0
-      ? Math.max(0, Math.floor((timerEndTime - Date.now()) / 1000))
+      ? Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000))
       : 0
   );
 
@@ -92,7 +85,7 @@ export const InlineCountdown: React.FC<{
       return;
     }
     const tick = () => {
-      setTimeLeft(Math.max(0, Math.floor((timerEndTime - Date.now()) / 1000)));
+      setTimeLeft(Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000)));
     };
     tick();
     const id = window.setInterval(tick, 1000);
