@@ -24,6 +24,7 @@ import {
   Lock,
   Gift,
   Bell,
+  Sparkles,
 } from 'lucide-react';
 import RankingExportTemplate from './RankingExportTemplate';
 import CartoonAvatar from './CartoonAvatar';
@@ -1402,42 +1403,54 @@ export const NoticeModal = ({
   onClose: () => void;
 }) => (
   <div
-    className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in"
+    className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
     onClick={onClose}
   >
     <div
       onClick={(e) => e.stopPropagation()}
-      className="bg-white border border-[#FDE68A] rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-slide-up"
+      className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/50 rounded-3xl max-w-lg w-full shadow-[0_20px_50px_rgba(245,158,11,0.18)] overflow-hidden animate-slide-up"
     >
-      <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#EA580C] text-white flex items-center justify-center shadow-sm">
-            <Gift size={20} />
+      {/* Festive Header Banner */}
+      <div className="relative bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-6 py-5 text-white flex items-center justify-between">
+        <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-inner">
+            <Gift size={24} className="animate-bounce" />
           </div>
           <div>
-            <h3 className="text-base font-extrabold text-[#0F172A]">Special Offer &amp; Notice</h3>
-            <p className="text-[11px] font-medium text-[#64748B]">Unity Earning Exclusive Update</p>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-bold tracking-wider uppercase mb-1">
+              <Sparkles size={11} /> Exclusive Reward
+            </div>
+            <h3 className="text-lg font-extrabold tracking-tight text-white drop-shadow-sm">Special Offer &amp; Notice</h3>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#F4F6F9] transition-colors cursor-pointer"
+          className="relative z-10 p-2 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors cursor-pointer"
           aria-label="Close"
         >
-          <X size={18} />
+          <X size={20} />
         </button>
       </div>
-      <div className="p-4 rounded-xl bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7]/60 border border-[#FDE68A] text-sm text-[#78350F] whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto custom-scrollbar">
-        {text?.trim() || 'No special offers or notices at the moment. Stay active and keep growing with Unity Earning!'}
+
+      {/* Body Content */}
+      <div className="p-6 space-y-5">
+        <div className="relative p-5 rounded-2xl bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-amber-100/50 dark:from-amber-950/30 dark:to-amber-900/10 border border-amber-200/80 dark:border-amber-800/40 text-slate-800 dark:text-slate-200 text-sm leading-relaxed whitespace-pre-wrap max-h-[60vh] overflow-y-auto custom-scrollbar shadow-inner">
+          <div className="absolute top-3 right-3 text-amber-400/40 dark:text-amber-500/20 pointer-events-none">
+            <Sparkles size={40} />
+          </div>
+          {text?.trim() || 'No special offers or notices at the moment. Stay active and keep growing with Unity Earning!'}
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-[0.98] cursor-pointer"
+        >
+          Got It, Thanks!
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={onClose}
-        className="w-full py-2.5 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold transition-colors cursor-pointer"
-      >
-        Got It
-      </button>
     </div>
   </div>
 );
