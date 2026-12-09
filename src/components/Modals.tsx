@@ -25,6 +25,8 @@ import {
   Gift,
   Bell,
   Sparkles,
+  Copy,
+  Search,
 } from 'lucide-react';
 import RankingExportTemplate from './RankingExportTemplate';
 import CartoonAvatar from './CartoonAvatar';
@@ -35,6 +37,7 @@ import {
   normalizeWhatsapp,
   deduplicateMembers,
   deduplicateRankingMembers,
+  copyTextToClipboard,
 } from '../utils/helpers';
 import {
   Application,
@@ -92,6 +95,56 @@ export const Toast: React.FC<{
   );
 };
 
+function getLinkPlatformMeta(url: string, name: string) {
+  const lower = (url + ' ' + name).toLowerCase();
+  if (lower.includes('telegram') || lower.includes('t.me')) {
+    return {
+      label: 'Telegram',
+      badgeBg: 'bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/60',
+    };
+  }
+  if (lower.includes('whatsapp') || lower.includes('wa.me') || lower.includes('chat.whatsapp')) {
+    return {
+      label: 'WhatsApp',
+      badgeBg: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60',
+    };
+  }
+  if (lower.includes('facebook') || lower.includes('fb.com') || lower.includes('fb.watch')) {
+    return {
+      label: 'Facebook',
+      badgeBg: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800/60',
+    };
+  }
+  if (lower.includes('youtube') || lower.includes('youtu.be')) {
+    return {
+      label: 'YouTube',
+      badgeBg: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60',
+    };
+  }
+  if (lower.includes('sheet') || lower.includes('spreadsheet') || lower.includes('docs.google.com/spreadsheets')) {
+    return {
+      label: 'Google Sheet',
+      badgeBg: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-800/60',
+    };
+  }
+  if (lower.includes('drive.google.com') || lower.includes('drive')) {
+    return {
+      label: 'Google Drive',
+      badgeBg: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/60',
+    };
+  }
+  if (lower.includes('form') || lower.includes('forms') || lower.includes('registration') || lower.includes('apply')) {
+    return {
+      label: 'Official Form',
+      badgeBg: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/60',
+    };
+  }
+  return {
+    label: 'Portal Resource',
+    badgeBg: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+  };
+}
+
 export const QuickLinksModal = ({
   links,
   onClose,
@@ -99,66 +152,187 @@ export const QuickLinksModal = ({
   links: QuickLink[];
   onClose: () => void;
 }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   const displayLinks = links || [];
+
+  const filteredLinks = displayLinks.filter((l) => {
+    if (!searchTerm.trim()) return true;
+    const term = searchTerm.toLowerCase();
+    return (
+      (l.name && l.name.toLowerCase().includes(term)) ||
+      (l.url && l.url.toLowerCase().includes(term))
+    );
+  });
+
+  const handleCopy = async (id: string, url: string) => {
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/45 animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white border border-[#E5E7EB] rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-slide-up flex flex-col max-h-[82vh]"
+        className="bg-white dark:bg-slate-900 border border-blue-200/80 dark:border-slate-800 rounded-3xl max-w-lg w-full shadow-[0_24px_60px_rgba(11,79,156,0.2)] overflow-hidden animate-slide-up flex flex-col max-h-[85vh]"
       >
-        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#EEF5FF] text-[#0B4F9C]">
-              <LinkIcon size={18} />
+        {/* Royal Blue & Indigo Header Banner */}
+        <div className="relative bg-gradient-to-r from-[#072B66] via-[#0B4F9C] to-[#1D4ED8] px-6 py-5 text-white flex items-center justify-between shrink-0">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+          <div className="flex items-center gap-3.5 relative z-10 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-inner shrink-0">
+              <LinkIcon size={22} className="rotate-45" />
             </div>
-            <div>
-              <h3 className="text-base font-extrabold text-[#0F172A]">All Links & Resources</h3>
-              <p className="text-[11px] text-[#64748B]">Official Portals & Quick Links</p>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-extrabold tracking-wider uppercase mb-1">
+                <Sparkles size={11} /> {displayLinks.length} Active Resources
+              </div>
+              <h3 className="text-lg font-extrabold tracking-tight text-white drop-shadow-sm truncate">
+                All Links &amp; Portals
+              </h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#F4F6F9] cursor-pointer"
+            className="relative z-10 p-2 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0 ml-2"
+            aria-label="Close"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-2.5 custom-scrollbar">
-          {displayLinks.length === 0 ? (
-            <div className="py-10 text-center space-y-1">
-              <p className="text-xs font-bold text-[#475569]">No links added yet</p>
-              <p className="text-[11px] text-[#94A3B8]">
-                Links added by Admin will appear here.
+        {/* Search Bar when links exist */}
+        {displayLinks.length > 2 && (
+          <div className="px-5 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/40 shrink-0">
+            <div className="relative">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search links or portals..."
+                className="w-full pl-9 pr-8 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-[#0B4F9C] focus:ring-2 focus:ring-[#0B4F9C]/15 transition-all shadow-2xs"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Links List */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 custom-scrollbar">
+          {filteredLinks.length === 0 ? (
+            <div className="py-12 text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-[#0B4F9C] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center justify-center mx-auto">
+                <LinkIcon size={24} />
+              </div>
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                {searchTerm ? 'No matching links found' : 'No links added yet'}
+              </p>
+              <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                {searchTerm
+                  ? 'Try searching with a different keyword or name.'
+                  : 'Official links added by Admin will appear here for easy access.'}
               </p>
             </div>
           ) : (
-            displayLinks.map((link) => {
+            filteredLinks.map((link) => {
               const href = link.url.startsWith('http') ? link.url : `https://${link.url}`;
+              const meta = getLinkPlatformMeta(link.url, link.name);
+              const isCopied = copiedId === (link.id || link.name);
+
+              let cleanDisplayUrl = link.url;
+              try {
+                const parsed = new URL(href);
+                cleanDisplayUrl = parsed.hostname + (parsed.pathname !== '/' ? parsed.pathname : '');
+              } catch {}
+
               return (
-                <a
+                <div
                   key={link.id || link.name}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF5FF] border border-[#E5E7EB] hover:border-[#D6E6FF] transition-colors group"
+                  className="group relative flex items-center justify-between p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-800/90 hover:bg-[#F8FAFF] dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 shadow-2xs hover:shadow-md transition-all gap-3"
                 >
-                  <div className="min-w-0 pr-3">
-                    <div className="text-xs font-bold text-[#0F172A] group-hover:text-[#0B4F9C] truncate">
-                      {link.name}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${meta.badgeBg}`}
+                      >
+                        {meta.label}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-[#64748B] truncate">{link.url}</div>
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#0B4F9C] dark:group-hover:text-blue-400 transition-colors truncate">
+                      {link.name}
+                    </h4>
+                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {cleanDisplayUrl}
+                    </p>
                   </div>
-                  <ExternalLink size={15} className="text-[#0B4F9C] shrink-0" />
-                </a>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(link.id || link.name, href)}
+                      title={isCopied ? 'Copied to clipboard' : 'Copy link'}
+                      className={`p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                        isCopied
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700'
+                          : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600'
+                      }`}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check size={14} className="text-emerald-600 dark:text-emerald-400" />
+                          <span className="hidden sm:inline text-[11px] font-bold text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} />
+                          <span className="hidden sm:inline text-[11px]">Copy</span>
+                        </>
+                      )}
+                    </button>
+
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-[#0B4F9C] to-[#2563EB] hover:from-[#094182] hover:to-[#1D4ED8] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md active:scale-95 cursor-pointer"
+                    >
+                      <span>Open</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
+                </div>
               );
             })
           )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+          <span>Curated links &amp; resources</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="font-bold text-[#0B4F9C] dark:text-blue-400 hover:underline cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>
