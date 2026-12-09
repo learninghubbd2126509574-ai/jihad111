@@ -13,19 +13,23 @@ interface BottomNavProps {
 }
 
 interface NavColorTheme {
-  boxBg: string;
-  hoverText: string;
+  activeBg: string;
+  activeBar: string;
+  activeText: string;
+  inactiveIcon: string;
+  inactiveText: string;
+  hoverBg: string;
 }
 
 const FilledHomeIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path d="M11.47 3.841a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.061l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 1 0 1.061 1.06l8.69-8.689Z" />
     <path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.432Z" />
   </svg>
 );
 
 const FilledSubmitIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path
       fillRule="evenodd"
       clipRule="evenodd"
@@ -35,13 +39,13 @@ const FilledSubmitIcon: React.FC = () => (
 );
 
 const FilledWithdrawIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path d="M2.273 5.625A4.483 4.483 0 0 1 5.25 4.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0 0 18.75 3H5.25a3 3 0 0 0-2.977 2.625ZM2.273 8.625A4.483 4.483 0 0 1 5.25 7.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0 0 18.75 6H5.25a3 3 0 0 0-2.977 2.625ZM5.25 9a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h13.5a3 3 0 0 0 3-3v-6a3 3 0 0 0-3-3H15a.75.75 0 0 0-.75.75 2.25 2.25 0 0 1-4.5 0A.75.75 0 0 0 9 9H5.25Z" />
   </svg>
 );
 
 const FilledSheetIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path
       fillRule="evenodd"
       clipRule="evenodd"
@@ -52,7 +56,7 @@ const FilledSheetIcon: React.FC = () => (
 );
 
 const FilledAllLinksIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path
       fillRule="evenodd"
       clipRule="evenodd"
@@ -62,14 +66,14 @@ const FilledAllLinksIcon: React.FC = () => (
 );
 
 const FilledCommunityIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
     <path d="M15.75 7.5c-1.376 0-2.739.057-4.086.169C10.124 7.797 9 9.103 9 10.609v4.285c0 1.507 1.128 2.814 2.67 2.94 1.243.102 2.5.157 3.768.165l2.782 2.781a.75.75 0 0 0 1.28-.53v-2.39l.33-.026c1.542-.125 2.67-1.433 2.67-2.94v-4.286c0-1.505-1.125-2.811-2.664-2.94A49.392 49.392 0 0 0 15.75 7.5Z" />
   </svg>
 );
 
 const FilledProfileIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[21px] h-[21px]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
     <path
       fillRule="evenodd"
       clipRule="evenodd"
@@ -80,32 +84,60 @@ const FilledProfileIcon: React.FC = () => (
 
 const NAV_THEMES: Record<string, NavColorTheme> = {
   home: {
-    boxBg: 'bg-[#0B4F9C] shadow-[0_4px_12px_rgba(11,79,156,0.28)]',
-    hoverText: 'hover:text-[#0B4F9C]',
+    activeBg: 'bg-[#EEF5FF] dark:bg-blue-950/60',
+    activeBar: 'bg-[#0B4F9C]',
+    activeText: 'text-[#0B4F9C] dark:text-[#60A5FA]',
+    inactiveIcon: 'text-[#3B76BA] dark:text-[#60A5FA]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   submit: {
-    boxBg: 'bg-[#EA580C] shadow-[0_4px_12px_rgba(234,88,12,0.28)]',
-    hoverText: 'hover:text-[#EA580C]',
+    activeBg: 'bg-[#E0F2FE] dark:bg-sky-950/50',
+    activeBar: 'bg-[#0284C7]',
+    activeText: 'text-[#0369A1] dark:text-[#38BDF8]',
+    inactiveIcon: 'text-[#0284C7] dark:text-[#38BDF8]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   withdraw: {
-    boxBg: 'bg-[#047857] shadow-[0_4px_12px_rgba(4,120,87,0.28)]',
-    hoverText: 'hover:text-[#047857]',
+    activeBg: 'bg-[#ECFDF5] dark:bg-emerald-950/50',
+    activeBar: 'bg-[#059669]',
+    activeText: 'text-[#047857] dark:text-[#34D399]',
+    inactiveIcon: 'text-[#059669] dark:text-[#34D399]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   sheet: {
-    boxBg: 'bg-[#4338CA] shadow-[0_4px_12px_rgba(67,56,202,0.28)]',
-    hoverText: 'hover:text-[#4338CA]',
+    activeBg: 'bg-[#EEF2FF] dark:bg-indigo-950/50',
+    activeBar: 'bg-[#4F46E5]',
+    activeText: 'text-[#4338CA] dark:text-[#818CF8]',
+    inactiveIcon: 'text-[#6366F1] dark:text-[#818CF8]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   'all-links': {
-    boxBg: 'bg-[#BE123C] shadow-[0_4px_12px_rgba(190,18,60,0.28)]',
-    hoverText: 'hover:text-[#BE123C]',
+    activeBg: 'bg-[#FFFBEB] dark:bg-amber-950/50',
+    activeBar: 'bg-[#D97706]',
+    activeText: 'text-[#B45309] dark:text-[#FBBF24]',
+    inactiveIcon: 'text-[#D97706] dark:text-[#FBBF24]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   community: {
-    boxBg: 'bg-[#0F766E] shadow-[0_4px_12px_rgba(15,118,110,0.28)]',
-    hoverText: 'hover:text-[#0F766E]',
+    activeBg: 'bg-[#F0FDFA] dark:bg-teal-950/50',
+    activeBar: 'bg-[#0D9488]',
+    activeText: 'text-[#0F766E] dark:text-[#2DD4BF]',
+    inactiveIcon: 'text-[#0D9488] dark:text-[#2DD4BF]',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
   profile: {
-    boxBg: 'bg-[#6D28D9] shadow-[0_4px_12px_rgba(109,40,217,0.28)]',
-    hoverText: 'hover:text-[#6D28D9]',
+    activeBg: 'bg-[#F1F5F9] dark:bg-slate-800',
+    activeBar: 'bg-[#334155]',
+    activeText: 'text-[#0F172A] dark:text-white',
+    inactiveIcon: 'text-[#475569] dark:text-slate-300',
+    inactiveText: 'text-[#475569] dark:text-slate-300',
+    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
   },
 };
 
@@ -125,18 +157,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const activeId = isLinksOpen ? 'all-links' : clickedLinkId || userTab;
 
   const navItems: NavEntry[] = [
-    {
-      kind: 'tab',
-      id: 'home',
-      label: 'Home',
-      icon: <FilledHomeIcon />,
-    },
-    {
-      kind: 'tab',
-      id: 'submit',
-      label: 'Submit',
-      icon: <FilledSubmitIcon />,
-    },
+    { kind: 'tab', id: 'home', label: 'Home', icon: <FilledHomeIcon /> },
+    { kind: 'tab', id: 'submit', label: 'Submit', icon: <FilledSubmitIcon /> },
     {
       kind: 'link',
       id: 'withdraw',
@@ -144,30 +166,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       href: 'https://withdraw-request.vercel.app/',
       icon: <FilledWithdrawIcon />,
     },
-    {
-      kind: 'tab',
-      id: 'sheet',
-      label: 'Sheet',
-      icon: <FilledSheetIcon />,
-    },
-    {
-      kind: 'action',
-      id: 'all-links',
-      label: 'All Links',
-      icon: <FilledAllLinksIcon />,
-    },
-    {
-      kind: 'tab',
-      id: 'community',
-      label: 'Comm.',
-      icon: <FilledCommunityIcon />,
-    },
-    {
-      kind: 'tab',
-      id: 'profile',
-      label: 'Profile',
-      icon: <FilledProfileIcon />,
-    },
+    { kind: 'tab', id: 'sheet', label: 'Sheet', icon: <FilledSheetIcon /> },
+    { kind: 'action', id: 'all-links', label: 'All Links', icon: <FilledAllLinksIcon /> },
+    { kind: 'tab', id: 'community', label: 'Comm.', icon: <FilledCommunityIcon /> },
+    { kind: 'tab', id: 'profile', label: 'Profile', icon: <FilledProfileIcon /> },
   ];
 
   const activeIndex = Math.max(
@@ -186,22 +188,26 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 inset-x-0 z-[180] bg-white border-t border-[#E5E7EB] shadow-[0_-4px_18px_rgba(15,23,42,0.05)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 inset-x-0 z-[180] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-[#E5E7EB] dark:border-slate-800 shadow-[0_-2px_12px_rgba(15,23,42,0.04)] pb-[env(safe-area-inset-bottom)] transition-colors"
     >
-      <div className="max-w-2xl mx-auto px-1.5 sm:px-3">
-        <div className="relative h-16 flex items-center">
-          {/* Sliding Solid Color Box Indicator */}
+      <div className="max-w-2xl mx-auto px-1 sm:px-2">
+        <div className="relative h-[54px] flex items-center">
+          {/* Sleek Soft-Tint Sliding Indicator */}
           <div
             aria-hidden="true"
-            className="absolute inset-y-1.5 left-0 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="absolute inset-y-1 left-0 pointer-events-none transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{
               width: `${100 / navItems.length}%`,
               transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
             }}
           >
             <div
-              className={`mx-0.5 sm:mx-1 h-full rounded-xl transition-colors duration-300 ${activeTheme.boxBg}`}
-            />
+              className={`relative mx-0.5 sm:mx-1 h-full rounded-xl transition-colors duration-200 overflow-hidden ${activeTheme.activeBg}`}
+            >
+              <div
+                className={`absolute top-0 inset-x-3 h-[2.5px] rounded-b-full ${activeTheme.activeBar}`}
+              />
+            </div>
           </div>
 
           {navItems.map((item) => {
@@ -211,15 +217,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             const innerContent = (
               <>
                 <span
-                  className={`relative z-10 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    isActive ? 'scale-105' : 'group-hover:scale-105'
+                  className={`relative z-10 transition-transform duration-150 ${
+                    isActive
+                      ? `scale-105 ${theme.activeText}`
+                      : `${theme.inactiveIcon} group-hover:scale-105`
                   }`}
                 >
                   {item.icon}
                 </span>
                 <span
-                  className={`relative z-10 text-[9.5px] sm:text-[11px] mt-0.5 whitespace-nowrap truncate max-w-full transition-colors duration-200 ${
-                    isActive ? 'font-bold text-white' : 'font-medium'
+                  className={`relative z-10 text-[9.5px] sm:text-[10.5px] leading-none mt-1 whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
+                    isActive
+                      ? `font-bold ${theme.activeText}`
+                      : `font-medium ${theme.inactiveText}`
                   }`}
                 >
                   {item.label}
@@ -235,8 +245,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleLinkClick(item.id)}
-                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-12 px-0.5 rounded-xl transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4F9C] ${
-                    isActive ? 'text-white' : `text-[#475569] ${theme.hoverText}`
+                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
+                    isActive ? '' : theme.hoverBg
                   }`}
                 >
                   {innerContent}
@@ -253,8 +263,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     setClickedLinkId(null);
                     onOpenQuickLinks();
                   }}
-                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-12 px-0.5 rounded-xl transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C] ${
-                    isActive ? 'text-white' : `text-[#475569] ${theme.hoverText}`
+                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${
+                    isActive ? '' : theme.hoverBg
                   }`}
                 >
                   {innerContent}
@@ -271,8 +281,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   onSelectTab(item.id);
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-12 px-0.5 rounded-xl transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4F9C] ${
-                  isActive ? 'text-white' : `text-[#475569] ${theme.hoverText}`
+                className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  isActive ? '' : theme.hoverBg
                 }`}
               >
                 {innerContent}
