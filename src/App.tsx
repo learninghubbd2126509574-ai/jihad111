@@ -37,6 +37,7 @@ import {
   Users,
   Presentation,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { auth } from './firebase';
@@ -4868,18 +4869,20 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-3.5 inset-x-0 z-[1600] px-4 flex justify-center pointer-events-none"
+          className="fixed top-4 inset-x-0 z-[1600] px-4 flex justify-center pointer-events-none"
         >
-          <div className="pointer-events-auto relative w-full max-w-md bg-white border border-[#D6E6FF] rounded-2xl shadow-[0_14px_34px_rgba(15,23,42,0.16)] overflow-hidden animate-slide-down">
-            <div className="px-4 py-3.5 pr-10 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#EEF5FF] text-[#0B4F9C] flex items-center justify-center shrink-0 mt-0.5">
-                <Megaphone size={15} strokeWidth={2} />
+          <div className="pointer-events-auto relative w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-blue-200 dark:border-blue-900/50 rounded-2xl shadow-[0_20px_50px_rgba(11,79,156,0.18)] overflow-hidden animate-slide-down">
+            <div className="flex items-start gap-3.5 p-4 sm:p-4.5 pr-12">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B4F9C] to-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20 animate-pulse">
+                <Megaphone size={18} strokeWidth={2.2} />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0B4F9C] block">
-                  Notice Update
-                </span>
-                <p className="text-xs sm:text-sm font-semibold text-[#0F172A] leading-snug mt-0.5 break-words">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#0B4F9C] dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/40 text-[10px] font-extrabold uppercase tracking-wider">
+                    <Sparkles size={10} /> System Announcement
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-100 leading-relaxed break-words">
                   {config.announcement}
                 </p>
               </div>
@@ -4887,13 +4890,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAnnouncementDismissed(true)}
-              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute top-3.5 right-3.5 w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Close announcement"
             >
-              <X size={14} />
+              <X size={15} />
             </button>
-            <div className="h-[3px] w-full bg-[#EEF5FF]">
-              <div className="h-full bg-[#0B4F9C] animate-countdown-3s" />
+            <div className="h-[3px] w-full bg-blue-100 dark:bg-slate-800">
+              <div className="h-full bg-gradient-to-r from-[#0B4F9C] to-[#3B82F6] animate-countdown-3s" />
             </div>
           </div>
         </div>
