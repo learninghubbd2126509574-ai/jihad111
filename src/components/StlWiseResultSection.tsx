@@ -149,7 +149,11 @@ export function resolveTLConvertData(
   }
 
   const finalConvert =
-    rankingScore !== null ? rankingScore : resultConvert !== null ? resultConvert : 0;
+    rankingScore !== null
+      ? rankingScore + (submitted && resultConvert ? resultConvert : 0)
+      : resultConvert !== null
+        ? resultConvert
+        : 0;
 
   return {
     id: member?.id || targetId,
