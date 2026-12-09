@@ -1249,18 +1249,26 @@ export const UserManagementSection = ({
 }) => {
   const [editingPass, setEditingPass] = useState<{ wa: string; pass: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterFingerprintOnly, setFilterFingerprintOnly] = useState(false);
 
   const dedupedApproved = useMemo(() => deduplicateApprovedUsers(approved), [approved]);
 
+  const biometricCount = useMemo(
+    () => dedupedApproved.filter((u) => u.biometricEnabled).length,
+    [dedupedApproved]
+  );
+
   const filteredApproved = useMemo(
     () =>
-      dedupedApproved.filter(
-        (u) =>
+      dedupedApproved.filter((u) => {
+        if (filterFingerprintOnly && !u.biometricEnabled) return false;
+        return (
           u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
           u.whatsapp.includes(searchTerm) ||
           u.position.toLowerCase().includes(searchTerm.toLowerCase())
-      ),
-    [dedupedApproved, searchTerm]
+        );
+      }),
+    [dedupedApproved, searchTerm, filterFingerprintOnly]
   );
 
   return (
@@ -1307,23 +1315,46 @@ export const UserManagementSection = ({
       )}
 
       <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#0F172A]">
-            Approved Members ({dedupedApproved.length})
-          </span>
-          <div className="relative">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search name or number..."
-              className="fintech-input rounded-xl py-1.5 pl-8 pr-3 text-xs w-full sm:w-52"
-            />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#0F172A]">
+                Approved Members ({dedupedApproved.length})
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                <Shield size={10} /> {biometricCount} Fingerprint Secured
+              </span>
+            </div>
+            <p className="text-[11px] text-[#64748B] mt-0.5">
+              View and monitor user fingerprint lock setup status.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setFilterFingerprintOnly(!filterFingerprintOnly)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                filterFingerprintOnly
+                  ? 'bg-[#047857] text-white border-[#047857]'
+                  : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] hover:bg-[#D1FAE5]'
+              }`}
+            >
+              {filterFingerprintOnly ? 'Showing Fingerprint Only' : `Filter Fingerprint (${biometricCount})`}
+            </button>
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name or number..."
+                className="fintech-input rounded-xl py-1.5 pl-8 pr-3 text-xs w-full sm:w-48"
+              />
+            </div>
           </div>
         </div>
 
-        <div className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar">
+        <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar">
           {filteredApproved.map((u) => (
             <div
               key={u.whatsapp}
@@ -1341,8 +1372,17 @@ export const UserManagementSection = ({
                         <span className="text-[10px] text-[#DC2626] font-bold">(Blocked)</span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
-                      {u.whatsapp} · {u.position}
+                    <div className="text-[11px] text-[#64748B] font-mono tabular-nums flex items-center gap-2 flex-wrap mt-0.5">
+                      <span>{u.whatsapp} · {u.position}</span>
+                      {u.biometricEnabled ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                          <Shield size={10} /> Fingerprint Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-medium">
+                          Fingerprint Not Set
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
