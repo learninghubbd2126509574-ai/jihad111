@@ -1190,12 +1190,17 @@ export const RankingSection = ({
                 #{idx + 1}
               </span>
               <span className="text-xs font-bold text-[#0F172A] truncate">{m.name}</span>
+              {(m as any).todayConvert > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-bold font-mono tabular-nums text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] rounded-md shrink-0">
+                  +{(m as any).todayConvert} today
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <input
                 type="number"
                 defaultValue={m.score || 0}
-                key={m.score}
+                key={`${m.id}_${m.score}`}
                 onBlur={(e) => {
                   const val = parseInt(e.target.value, 10);
                   if (!isNaN(val)) {

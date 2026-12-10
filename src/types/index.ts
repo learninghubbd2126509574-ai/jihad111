@@ -105,7 +105,10 @@ export interface RankingMember {
   leads?: number;
   whatsapp?: string;
   profilePic?: string;
-  createdAt: any;
+  todayConvert?: number;
+  baseScore?: number;
+  result?: Result;
+  createdAt?: any;
 }
 
 export interface QuickLink {

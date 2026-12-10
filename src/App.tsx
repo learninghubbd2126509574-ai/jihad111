@@ -5163,8 +5163,8 @@ export default function App() {
             attendanceRecords={attendanceRecords}
             applications={applications}
             pickingSchedule={pickingSchedule}
-            leaderRanking={dedupedLeaderRanking}
-            trainerRanking={dedupedTrainerRanking}
+            leaderRanking={sortedLeaderRanking}
+            trainerRanking={sortedTrainerRanking}
             pendingUsers={pendingUsers}
             approvedUsers={dedupedApprovedUsers}
             userBalances={userBalances}
