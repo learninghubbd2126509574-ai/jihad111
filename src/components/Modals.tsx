@@ -95,7 +95,7 @@ export const Toast: React.FC<{
   );
 };
 
-type LinkCategory = 'all' | 'social' | 'workspace' | 'forms';
+type LinkCategory = 'all' | 'forms' | 'workspace' | 'social';
 
 interface LinkPlatformMeta {
   label: string;
@@ -159,6 +159,33 @@ function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
       ),
     };
   }
+  if (lower.includes('tiktok')) {
+    return {
+      label: 'TikTok',
+      category: 'social',
+      iconWrap: 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300/80 dark:border-slate-700',
+      accentText: 'text-slate-800 dark:text-slate-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.79a4.84 4.84 0 0 1-1-.1Z" />
+        </svg>
+      ),
+    };
+  }
+  if (lower.includes('meet.google') || lower.includes('zoom.us') || lower.includes('meeting')) {
+    return {
+      label: lower.includes('zoom') ? 'Zoom Meeting' : 'Google Meet',
+      category: 'forms',
+      iconWrap: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
+      accentText: 'text-emerald-700 dark:text-emerald-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
+          <rect x="3" y="6" width="13" height="12" rx="2.5" />
+          <path d="m16 10 5-3v10l-5-3v-4Z" strokeLinejoin="round" />
+        </svg>
+      ),
+    };
+  }
   if (lower.includes('sheet') || lower.includes('spreadsheet') || lower.includes('docs.google.com/spreadsheets')) {
     return {
       label: 'Google Sheet',
@@ -205,6 +232,14 @@ function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
   };
 }
 
+const LINK_GROUP_META: Record<Exclude<LinkCategory, 'all'>, { title: string; subtitle: string }> = {
+  forms: { title: 'Forms & Portals', subtitle: 'Submission & attendance portals' },
+  workspace: { title: 'Sheets & Workspaces', subtitle: 'Live team records & documents' },
+  social: { title: 'Official Channels', subtitle: 'Team communication & updates' },
+};
+
+const LINK_GROUP_ORDER: Exclude<LinkCategory, 'all'>[] = ['forms', 'workspace', 'social'];
+
 export const QuickLinksModal = ({
   links,
   onClose,
@@ -215,6 +250,7 @@ export const QuickLinksModal = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState<LinkCategory>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
 
   const displayLinks = links || [];
 
@@ -222,16 +258,19 @@ export const QuickLinksModal = ({
     return displayLinks.map((link) => {
       const href = link.url.startsWith('http') ? link.url : `https://${link.url}`;
       const meta = getLinkPlatformMeta(link.url, link.name);
-      let cleanDisplayUrl = link.url;
+      let cleanHost = link.url;
+      let cleanPath = '';
       try {
         const parsed = new URL(href);
-        const path = parsed.pathname !== '/' ? parsed.pathname : '';
-        cleanDisplayUrl = parsed.hostname.replace(/^www\./, '') + path;
+        cleanHost = parsed.hostname.replace(/^www\./, '');
+        cleanPath = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
       } catch {}
+      const cleanDisplayUrl = cleanHost + cleanPath;
       return {
         link,
         href,
         meta,
+        cleanHost,
         cleanDisplayUrl,
         rowKey: link.id || `${link.name}_${link.url}`,
       };
@@ -240,9 +279,9 @@ export const QuickLinksModal = ({
 
   const availableCategories = React.useMemo(() => {
     const counts: Record<Exclude<LinkCategory, 'all'>, number> = {
-      social: 0,
-      workspace: 0,
       forms: 0,
+      workspace: 0,
+      social: 0,
     };
     enrichedLinks.forEach((item) => {
       counts[item.meta.category] += 1;
@@ -250,9 +289,9 @@ export const QuickLinksModal = ({
     const tabs: { id: LinkCategory; label: string; count: number }[] = [
       { id: 'all', label: 'All', count: enrichedLinks.length },
     ];
-    if (counts.social > 0) tabs.push({ id: 'social', label: 'Channels', count: counts.social });
-    if (counts.workspace > 0) tabs.push({ id: 'workspace', label: 'Sheets & Docs', count: counts.workspace });
     if (counts.forms > 0) tabs.push({ id: 'forms', label: 'Portals', count: counts.forms });
+    if (counts.workspace > 0) tabs.push({ id: 'workspace', label: 'Sheets & Docs', count: counts.workspace });
+    if (counts.social > 0) tabs.push({ id: 'social', label: 'Channels', count: counts.social });
     return tabs;
   }, [enrichedLinks]);
 
@@ -268,11 +307,43 @@ export const QuickLinksModal = ({
     );
   });
 
+  const groupedSections = React.useMemo(() => {
+    if (activeCategory !== 'all') {
+      return [
+        {
+          id: activeCategory,
+          title: LINK_GROUP_META[activeCategory].title,
+          items: filteredLinks,
+        },
+      ];
+    }
+    const groups = LINK_GROUP_ORDER.map((categoryKey) => ({
+      id: categoryKey,
+      title: LINK_GROUP_META[categoryKey].title,
+      items: filteredLinks.filter((item) => item.meta.category === categoryKey),
+    })).filter((group) => group.items.length > 0);
+    return groups;
+  }, [activeCategory, filteredLinks]);
+
+  const showSectionHeaders = activeCategory === 'all' && groupedSections.length > 1;
+
   const handleCopy = async (id: string, url: string) => {
     const ok = await copyTextToClipboard(url);
     if (ok) {
       setCopiedId(id);
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    }
+  };
+
+  const handleCopyAll = async () => {
+    if (filteredLinks.length === 0) return;
+    const formatted = filteredLinks
+      .map((item, idx) => `${idx + 1}. ${item.link.name}\n${item.href}`)
+      .join('\n\n');
+    const ok = await copyTextToClipboard(formatted);
+    if (ok) {
+      setCopiedAll(true);
+      setTimeout(() => setCopiedAll(false), 2000);
     }
   };
 
@@ -388,8 +459,8 @@ export const QuickLinksModal = ({
           </div>
         )}
 
-        {/* Directory List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5 custom-scrollbar bg-white dark:bg-slate-900">
+        {/* Structured Directory Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 custom-scrollbar bg-[#F8FAFC]/50 dark:bg-slate-950/30">
           {filteredLinks.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-[#EEF5FF] dark:bg-blue-950/50 text-[#0B4F9C] dark:text-blue-400 border border-[#D6E6FF] dark:border-blue-800/60 flex items-center justify-center mx-auto">
@@ -421,93 +492,142 @@ export const QuickLinksModal = ({
               )}
             </div>
           ) : (
-            filteredLinks.map(({ link, href, meta, cleanDisplayUrl, rowKey }) => {
-              const isCopied = copiedId === rowKey;
+            groupedSections.map((section) => (
+              <section key={section.id} className="space-y-2">
+                {showSectionHeaders && (
+                  <div className="flex items-center justify-between px-1">
+                    <h4 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B] dark:text-slate-400">
+                      {section.title}
+                    </h4>
+                    <span className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                      {section.items.length}
+                    </span>
+                  </div>
+                )}
 
-              return (
-                <div
-                  key={rowKey}
-                  className="group flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl bg-[#F8FAFC]/80 dark:bg-slate-800/60 hover:bg-[#F1F6FF] dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#BFD7F7] dark:hover:border-blue-700 transition-all"
-                >
-                  {/* Platform Visual Tile + Unboxed Metadata */}
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div
-                      className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.03] ${meta.iconWrap}`}
-                    >
-                      {meta.icon}
-                    </div>
+                <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800/90 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                  {section.items.map(({ link, href, meta, cleanDisplayUrl, rowKey }) => {
+                    const isCopied = copiedId === rowKey;
 
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-bold text-[#0F172A] dark:text-slate-100 group-hover:text-[#0B4F9C] dark:group-hover:text-blue-400 transition-colors truncate">
-                        {link.name}
-                      </h4>
-                      <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400 mt-0.5 min-w-0">
-                        <span className={`font-semibold shrink-0 ${meta.accentText}`}>
-                          {meta.label}
-                        </span>
-                        <span aria-hidden="true" className="shrink-0">·</span>
-                        <span className="font-mono text-[11px] truncate opacity-85">
-                          {cleanDisplayUrl}
-                        </span>
+                    return (
+                      <div
+                        key={rowKey}
+                        className="group flex items-start sm:items-center justify-between gap-3 px-3.5 py-3.5 sm:px-4 sm:py-3.5 hover:bg-[#F8FAFF] dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        {/* Platform Tile + Scannable Two-Line Directory Info */}
+                        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                          <div
+                            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition-transform duration-150 group-hover:scale-[1.03] ${meta.iconWrap}`}
+                          >
+                            {meta.icon}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block text-[14px] sm:text-[15px] font-bold leading-snug text-[#0F172A] dark:text-slate-100 group-hover:text-[#0B4F9C] dark:group-hover:text-blue-400 transition-colors line-clamp-2 break-words"
+                            >
+                              {link.name}
+                            </a>
+                            <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400 mt-1 min-w-0">
+                              <span className={`font-semibold shrink-0 ${meta.accentText}`}>
+                                {meta.label}
+                              </span>
+                              <span aria-hidden="true" className="shrink-0 text-slate-300 dark:text-slate-600">
+                                ·
+                              </span>
+                              <span className="font-mono text-[11px] truncate text-slate-500 dark:text-slate-400">
+                                {cleanDisplayUrl}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Accessible Action Controls */}
+                        <div className="flex items-center gap-1.5 shrink-0 pt-0.5 sm:pt-0">
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(rowKey, href)}
+                            title={isCopied ? 'Copied to clipboard' : 'Copy link URL'}
+                            aria-label={isCopied ? `Copied ${link.name}` : `Copy ${link.name} URL`}
+                            className={`min-h-[38px] min-w-[38px] sm:min-h-[40px] sm:px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                              isCopied
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700'
+                                : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span className="hidden sm:inline font-bold">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={14} className="shrink-0" />
+                                <span className="hidden sm:inline">Copy</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>Open</span>
+                            <ExternalLink size={13} className="shrink-0" />
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Action Controls (44px-grade accessible targets) */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(rowKey, href)}
-                      title={isCopied ? 'Copied to clipboard' : 'Copy link URL'}
-                      aria-label={isCopied ? `Copied ${link.name}` : `Copy ${link.name} URL`}
-                      className={`min-h-[40px] min-w-[40px] sm:px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
-                        isCopied
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700'
-                          : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span className="hidden sm:inline font-bold">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={14} className="shrink-0" />
-                          <span className="hidden sm:inline">Copy</span>
-                        </>
-                      )}
-                    </button>
-
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[40px] px-3.5 sm:px-4 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Open</span>
-                      <ExternalLink size={13} className="shrink-0" />
-                    </a>
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })
+              </section>
+            ))
           )}
         </div>
 
         {/* Clean Footer */}
-        <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/80 flex items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-400 shrink-0">
+        <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-2.5 text-xs text-[#64748B] dark:text-slate-400 shrink-0">
           <span className="tabular-nums truncate">
             Showing <strong className="font-bold text-[#0F172A] dark:text-slate-200">{filteredLinks.length}</strong> of{' '}
             <strong className="font-bold text-[#0F172A] dark:text-slate-200">{displayLinks.length}</strong> links
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[38px] px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {filteredLinks.length > 1 && (
+              <button
+                type="button"
+                onClick={handleCopyAll}
+                className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  copiedAll
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700'
+                    : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-[#0F172A] dark:text-slate-100'
+                }`}
+              >
+                {copiedAll ? (
+                  <>
+                    <Check size={13} className="shrink-0" />
+                    <span>Copied All</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} className="shrink-0" />
+                    <span>Copy All</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[38px] px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>
