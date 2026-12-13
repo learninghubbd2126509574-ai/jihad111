@@ -1680,6 +1680,76 @@ export const OverallStatsModal = ({
   );
 };
 
+const SOCIAL_PLATFORMS: {
+  key: keyof SocialLinks;
+  name: string;
+  subtitle: string;
+  iconWrap: string;
+  accentText: string;
+  icon: React.ReactNode;
+}[] = [
+  {
+    key: 'facebook',
+    name: 'Facebook',
+    subtitle: 'Official Page & Community Group',
+    iconWrap: 'bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1877F2] dark:text-blue-400 border-blue-200/80 dark:border-blue-800/60',
+    accentText: 'text-[#1877F2] dark:text-blue-400',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+        <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.87.24-1.46 1.5-1.46h1.6V4.95c-.28-.04-1.23-.12-2.34-.12-2.31 0-3.9 1.41-3.9 4V11H7.8v3h2.66v8h3.04Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'youtube',
+    name: 'YouTube',
+    subtitle: 'Training Videos & Tutorials',
+    iconWrap: 'bg-[#FEF2F2] dark:bg-rose-950/60 text-[#E11D48] dark:text-rose-400 border-rose-200/80 dark:border-rose-800/60',
+    accentText: 'text-[#E11D48] dark:text-rose-400',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+        <path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.42-4.81ZM10 15V9l5.2 3-5.2 3Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'whatsapp',
+    name: 'WhatsApp',
+    subtitle: 'Official Community & Support',
+    iconWrap: 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#16A34A] dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
+    accentText: 'text-[#15803D] dark:text-emerald-400',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+        <path d="M12.04 2a9.93 9.93 0 0 0-8.6 14.9L2 22l5.25-1.38A9.94 9.94 0 1 0 12.04 2Zm5.8 14.08c-.24.68-1.4 1.3-1.95 1.38-.52.08-1.18.11-1.91-.12-.44-.14-1.01-.33-1.74-.64-3.06-1.32-5.06-4.4-5.21-4.6-.15-.21-1.24-1.65-1.24-3.15s.78-2.23 1.06-2.54c.28-.3.61-.38.81-.38h.59c.19 0 .44-.07.69.53.26.62.88 2.15.96 2.31.08.15.13.34.02.55-.1.21-.15.34-.3.52-.15.18-.32.4-.46.54-.15.15-.31.32-.13.62.18.3.8 1.32 1.72 2.14 1.18 1.05 2.18 1.38 2.48 1.53.31.15.49.13.67-.08.18-.2.78-.91.99-1.22.21-.3.41-.25.69-.15.28.1 1.78.84 2.09.99.3.15.51.23.58.36.08.13.08.76-.16 1.44Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'telegram',
+    name: 'Telegram',
+    subtitle: 'Official Updates & Broadcast Channel',
+    iconWrap: 'bg-[#F0F9FF] dark:bg-sky-950/60 text-[#0284C7] dark:text-sky-400 border-sky-200/80 dark:border-sky-800/60',
+    accentText: 'text-[#0369A1] dark:text-sky-400',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+        <path d="M21.93 3.24a1 1 0 0 0-1.08-.15L2.6 10.67a1 1 0 0 0 .08 1.88l4.53 1.43 1.72 5.38a1 1 0 0 0 1.66.4l2.58-2.5 4.65 3.43a1 1 0 0 0 1.57-.58l3.15-15.65a1 1 0 0 0-.61-1.22Zm-4.3 4.35-7.61 6.72-.52 3.12-1.15-3.6 9.28-6.24Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'tiktok',
+    name: 'TikTok',
+    subtitle: 'Short Reels & Official Highlights',
+    iconWrap: 'bg-slate-100 dark:bg-slate-800 text-[#0F172A] dark:text-white border-slate-200/90 dark:border-slate-700',
+    accentText: 'text-[#0F172A] dark:text-slate-200',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.34 0 .66.06.96.16V9.02a6.35 6.35 0 0 0-.96-.08A6.33 6.33 0 0 0 3 15.28 6.33 6.33 0 0 0 9.34 21.6a6.33 6.33 0 0 0 6.34-6.34V8.78a8.26 8.26 0 0 0 4.82 1.55V6.89c-.31 0-.62-.07-.91-.2Z" />
+      </svg>
+    ),
+  },
+];
+
 export const SocialLinksModal = ({
   links,
   onClose,
@@ -1687,57 +1757,194 @@ export const SocialLinksModal = ({
   links?: SocialLinks;
   onClose: () => void;
 }) => {
-  const entries = [
-    { key: 'facebook', label: 'Facebook Page / Group', url: links?.facebook },
-    { key: 'youtube', label: 'YouTube Channel', url: links?.youtube },
-    { key: 'whatsapp', label: 'WhatsApp Community', url: links?.whatsapp },
-    { key: 'telegram', label: 'Telegram Channel', url: links?.telegram },
-    { key: 'tiktok', label: 'TikTok Official', url: links?.tiktok },
-  ].filter((item) => item.url && item.url.trim() !== '');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const entries = SOCIAL_PLATFORMS.map((platform) => {
+    const rawUrl = links?.[platform.key]?.trim() || '';
+    const href = rawUrl ? (rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`) : '';
+    let cleanUrl = rawUrl;
+    if (href) {
+      try {
+        const parsed = new URL(href);
+        const path = parsed.pathname !== '/' ? parsed.pathname : '';
+        cleanUrl = parsed.hostname.replace(/^www\./, '') + path;
+      } catch {}
+    }
+    return {
+      ...platform,
+      rawUrl,
+      href,
+      cleanUrl,
+    };
+  }).filter((item) => Boolean(item.href));
+
+  const handleCopy = async (key: string, href: string) => {
+    const ok = await copyTextToClipboard(href);
+    if (ok) {
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/45 animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="social-links-modal-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white border border-[#E5E7EB] rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-slide-up"
+        className="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-[0_24px_64px_rgba(15,23,42,0.22)] overflow-hidden animate-slide-up flex flex-col max-h-[88vh] sm:max-h-[84vh]"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#EEF5FF] text-[#0B4F9C]">
-              <Globe size={18} />
+        {/* Mobile Drag Handle */}
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+        </div>
+
+        {/* Clean Architectural Header */}
+        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#0B4F9C] text-white flex items-center justify-center shadow-xs shrink-0">
+              <Globe size={20} />
             </div>
-            <h3 className="text-base font-extrabold text-[#0F172A]">Official Social Media</h3>
+            <div className="min-w-0">
+              <h3
+                id="social-links-modal-title"
+                className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-slate-100 truncate"
+              >
+                Official Social Channels
+              </h3>
+              <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">
+                <span className="font-semibold text-[#0B4F9C] dark:text-blue-400">
+                  {entries.length} {entries.length === 1 ? 'Channel' : 'Channels'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">Connect with Unity Earning</span>
+              </div>
+            </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 text-[#64748B] cursor-pointer">
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close social channels"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <div className="space-y-2">
+        {/* Social Platforms List */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5 custom-scrollbar bg-white dark:bg-slate-900">
           {entries.length === 0 ? (
-            <p className="text-xs text-[#64748B] text-center py-8">No social links added yet</p>
+            <div className="py-10 px-4 text-center space-y-4">
+              <div className="flex items-center justify-center gap-2.5">
+                {SOCIAL_PLATFORMS.map((p) => (
+                  <div
+                    key={p.key}
+                    className={`w-10 h-10 rounded-xl border flex items-center justify-center ${p.iconWrap}`}
+                    title={p.name}
+                  >
+                    {p.icon}
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                  No social links added yet
+                </p>
+                <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+                  Official Facebook, YouTube, WhatsApp, Telegram, and TikTok channels will appear here once published by Admin.
+                </p>
+              </div>
+            </div>
           ) : (
             entries.map((item) => {
-              const absoluteUrl = item.url!.startsWith('http')
-                ? item.url!
-                : `https://${item.url!}`;
+              const isCopied = copiedKey === item.key;
+
               return (
-                <a
+                <div
                   key={item.key}
-                  href={absoluteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF5FF] border border-[#E5E7EB] transition-colors"
+                  className="group flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl bg-[#F8FAFC]/80 dark:bg-slate-800/60 hover:bg-[#F1F6FF] dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#BFD7F7] dark:hover:border-blue-700 transition-all"
                 >
-                  <span className="text-xs font-bold text-[#0F172A]">{item.label}</span>
-                  <ExternalLink size={15} className="text-[#0B4F9C]" />
-                </a>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.04] ${item.iconWrap}`}
+                    >
+                      {item.icon}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-bold text-[#0F172A] dark:text-slate-100 group-hover:text-[#0B4F9C] dark:group-hover:text-blue-400 transition-colors truncate">
+                        {item.name}
+                      </h4>
+                      <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400 mt-0.5 min-w-0">
+                        <span className={`font-semibold shrink-0 ${item.accentText}`}>
+                          Official
+                        </span>
+                        <span aria-hidden="true" className="shrink-0">·</span>
+                        <span className="truncate">{item.cleanUrl || item.subtitle}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(item.key, item.href)}
+                      title={isCopied ? 'Copied to clipboard' : `Copy ${item.name} link`}
+                      aria-label={isCopied ? `Copied ${item.name}` : `Copy ${item.name} URL`}
+                      className={`min-h-[40px] min-w-[40px] sm:px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        isCopied
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700'
+                          : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="hidden sm:inline font-bold">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} className="shrink-0" />
+                          <span className="hidden sm:inline">Copy</span>
+                        </>
+                      )}
+                    </button>
+
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[40px] px-3.5 sm:px-4 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>Open</span>
+                      <ExternalLink size={13} className="shrink-0" />
+                    </a>
+                  </div>
+                </div>
               );
             })
           )}
+        </div>
+
+        {/* Clean Footer */}
+        <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/80 flex items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-400 shrink-0">
+          <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
+            <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              Verified social media directory
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[38px] px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-[#0F172A] dark:text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

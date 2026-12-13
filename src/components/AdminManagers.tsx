@@ -728,6 +728,54 @@ export const SocialLinksManager = ({
     if (config.socialLinks) setLinks(config.socialLinks);
   }, [config.socialLinks]);
 
+  const platformMeta: Record<keyof SocialLinks, { label: string; color: string; icon: React.ReactNode }> = {
+    facebook: {
+      label: 'Facebook',
+      color: 'bg-[#EFF6FF] text-[#1877F2] border-blue-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.87.24-1.46 1.5-1.46h1.6V4.95c-.28-.04-1.23-.12-2.34-.12-2.31 0-3.9 1.41-3.9 4V11H7.8v3h2.66v8h3.04Z" />
+        </svg>
+      ),
+    },
+    youtube: {
+      label: 'YouTube',
+      color: 'bg-[#FEF2F2] text-[#E11D48] border-rose-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .42 4.81 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.42-4.81ZM10 15V9l5.2 3-5.2 3Z" />
+        </svg>
+      ),
+    },
+    whatsapp: {
+      label: 'WhatsApp',
+      color: 'bg-[#ECFDF5] text-[#16A34A] border-emerald-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M12.04 2a9.93 9.93 0 0 0-8.6 14.9L2 22l5.25-1.38A9.94 9.94 0 1 0 12.04 2Zm5.8 14.08c-.24.68-1.4 1.3-1.95 1.38-.52.08-1.18.11-1.91-.12-.44-.14-1.01-.33-1.74-.64-3.06-1.32-5.06-4.4-5.21-4.6-.15-.21-1.24-1.65-1.24-3.15s.78-2.23 1.06-2.54c.28-.3.61-.38.81-.38h.59c.19 0 .44-.07.69.53.26.62.88 2.15.96 2.31.08.15.13.34.02.55-.1.21-.15.34-.3.52-.15.18-.32.4-.46.54-.15.15-.31.32-.13.62.18.3.8 1.32 1.72 2.14 1.18 1.05 2.18 1.38 2.48 1.53.31.15.49.13.67-.08.18-.2.78-.91.99-1.22.21-.3.41-.25.69-.15.28.1 1.78.84 2.09.99.3.15.51.23.58.36.08.13.08.76-.16 1.44Z" />
+        </svg>
+      ),
+    },
+    telegram: {
+      label: 'Telegram',
+      color: 'bg-[#F0F9FF] text-[#0284C7] border-sky-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M21.93 3.24a1 1 0 0 0-1.08-.15L2.6 10.67a1 1 0 0 0 .08 1.88l4.53 1.43 1.72 5.38a1 1 0 0 0 1.66.4l2.58-2.5 4.65 3.43a1 1 0 0 0 1.57-.58l3.15-15.65a1 1 0 0 0-.61-1.22Zm-4.3 4.35-7.61 6.72-.52 3.12-1.15-3.6 9.28-6.24Z" />
+        </svg>
+      ),
+    },
+    tiktok: {
+      label: 'TikTok',
+      color: 'bg-slate-100 text-[#0F172A] border-slate-200',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.34 0 .66.06.96.16V9.02a6.35 6.35 0 0 0-.96-.08A6.33 6.33 0 0 0 3 15.28 6.33 6.33 0 0 0 9.34 21.6a6.33 6.33 0 0 0 6.34-6.34V8.78a8.26 8.26 0 0 0 4.82 1.55V6.89c-.31 0-.62-.07-.91-.2Z" />
+        </svg>
+      ),
+    },
+  };
+
   return (
     <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-3">
       <div className="flex items-center gap-2">
@@ -735,18 +783,24 @@ export const SocialLinksManager = ({
         <h4 className="text-xs font-bold text-[#0F172A]">Social Media Links</h4>
       </div>
       <div className="space-y-2">
-        {(['facebook', 'youtube', 'whatsapp', 'telegram', 'tiktok'] as const).map((plat) => (
-          <div key={plat} className="flex items-center gap-2">
-            <span className="w-20 text-[11px] font-bold text-[#64748B] capitalize">{plat}</span>
-            <input
-              type="text"
-              value={links[plat] || ''}
-              onChange={(e) => setLinks({ ...links, [plat]: e.target.value })}
-              placeholder={`${plat} URL...`}
-              className="flex-1 fintech-input rounded-xl px-3 py-1.5 text-xs"
-            />
-          </div>
-        ))}
+        {(['facebook', 'youtube', 'whatsapp', 'telegram', 'tiktok'] as const).map((plat) => {
+          const meta = platformMeta[plat];
+          return (
+            <div key={plat} className="flex items-center gap-2">
+              <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${meta.color}`} title={meta.label}>
+                {meta.icon}
+              </div>
+              <span className="w-16 text-[11px] font-bold text-[#64748B] shrink-0">{meta.label}</span>
+              <input
+                type="text"
+                value={links[plat] || ''}
+                onChange={(e) => setLinks({ ...links, [plat]: e.target.value })}
+                placeholder={`${meta.label} URL...`}
+                className="flex-1 min-w-0 fintech-input rounded-xl px-3 py-1.5 text-xs"
+              />
+            </div>
+          );
+        })}
       </div>
       <button
         type="button"
