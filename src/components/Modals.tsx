@@ -107,24 +107,28 @@ interface LinkPlatformMeta {
 
 function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
   const lower = (url + ' ' + name).toLowerCase();
+
   if (lower.includes('telegram') || lower.includes('t.me')) {
     return {
       label: 'Telegram',
       category: 'social',
-      iconWrap: 'bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border-sky-200/80 dark:border-sky-800/60',
+      iconWrap:
+        'bg-gradient-to-br from-[#34B7F1] to-[#1D93D2] text-white border-[#229ED9]/40 shadow-[0_3px_10px_rgba(34,158,217,0.28)]',
       accentText: 'text-sky-700 dark:text-sky-400',
       icon: (
         <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
-          <path d="M21.93 3.24a1 1 0 0 0-1.08-.15L2.6 10.67a1 1 0 0 0 .08 1.88l4.53 1.43 1.72 5.38a1 1 0 0 0 1.66.4l2.58-2.5 4.65 3.43a1 1 0 0 0 1.57-.58l3.15-15.65a1 1 0 0 0-.61-1.22Zm-4.3 4.35-7.61 6.72-.52 3.12-1.15-3.6 9.28-6.24Z" />
+          <path d="M20.665 3.717 2.935 10.554c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434Z" />
         </svg>
       ),
     };
   }
+
   if (lower.includes('whatsapp') || lower.includes('wa.me') || lower.includes('chat.whatsapp')) {
     return {
       label: 'WhatsApp',
       category: 'social',
-      iconWrap: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
+      iconWrap:
+        'bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white border-[#128C7E]/40 shadow-[0_3px_10px_rgba(18,140,126,0.28)]',
       accentText: 'text-emerald-700 dark:text-emerald-400',
       icon: (
         <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
@@ -133,11 +137,13 @@ function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
       ),
     };
   }
+
   if (lower.includes('facebook') || lower.includes('fb.com') || lower.includes('fb.watch')) {
     return {
       label: 'Facebook',
       category: 'social',
-      iconWrap: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200/80 dark:border-blue-800/60',
+      iconWrap:
+        'bg-gradient-to-br from-[#1877F2] to-[#0C5AC7] text-white border-[#1877F2]/40 shadow-[0_3px_10px_rgba(24,119,242,0.28)]',
       accentText: 'text-blue-700 dark:text-blue-400',
       icon: (
         <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
@@ -146,11 +152,30 @@ function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
       ),
     };
   }
+
+  if (lower.includes('instagram') || lower.includes('instagr.am')) {
+    return {
+      label: 'Instagram',
+      category: 'social',
+      iconWrap:
+        'bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white border-pink-400/40 shadow-[0_3px_10px_rgba(221,42,123,0.28)]',
+      accentText: 'text-pink-700 dark:text-pink-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      ),
+    };
+  }
+
   if (lower.includes('youtube') || lower.includes('youtu.be')) {
     return {
       label: 'YouTube',
       category: 'social',
-      iconWrap: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/60',
+      iconWrap:
+        'bg-gradient-to-br from-[#FF1A40] to-[#C80021] text-white border-rose-400/40 shadow-[0_3px_10px_rgba(225,29,72,0.28)]',
       accentText: 'text-rose-700 dark:text-rose-400',
       icon: (
         <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
@@ -159,76 +184,186 @@ function getLinkPlatformMeta(url: string, name: string): LinkPlatformMeta {
       ),
     };
   }
+
   if (lower.includes('tiktok')) {
     return {
       label: 'TikTok',
       category: 'social',
-      iconWrap: 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300/80 dark:border-slate-700',
+      iconWrap:
+        'bg-gradient-to-br from-[#1E293B] to-[#09090B] text-white border-slate-700 shadow-[0_3px_10px_rgba(15,23,42,0.28)]',
       accentText: 'text-slate-800 dark:text-slate-200',
       icon: (
-        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
-          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.79a4.84 4.84 0 0 1-1-.1Z" />
+        <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
+          <path
+            d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.79a4.84 4.84 0 0 1-1-.1Z"
+            fill="#25F4EE"
+            transform="translate(-0.7, -0.5)"
+          />
+          <path
+            d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.79a4.84 4.84 0 0 1-1-.1Z"
+            fill="#FE2C55"
+            transform="translate(0.7, 0.5)"
+          />
+          <path
+            d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.79a4.84 4.84 0 0 1-1-.1Z"
+            fill="#FFFFFF"
+          />
         </svg>
       ),
     };
   }
-  if (lower.includes('meet.google') || lower.includes('zoom.us') || lower.includes('meeting')) {
+
+  if (lower.includes('zoom.us')) {
     return {
-      label: lower.includes('zoom') ? 'Zoom Meeting' : 'Google Meet',
+      label: 'Zoom Meeting',
       category: 'forms',
-      iconWrap: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
+      iconWrap:
+        'bg-gradient-to-br from-[#2D8CFF] to-[#0B5CFF] text-white border-[#2D8CFF]/40 shadow-[0_3px_10px_rgba(45,140,255,0.28)]',
+      accentText: 'text-blue-700 dark:text-blue-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+          <path d="M4.5 7A2.5 2.5 0 0 0 2 9.5v5A2.5 2.5 0 0 0 4.5 17h9a2 2 0 0 0 2-2V9.5A2.5 2.5 0 0 0 13 7H4.5Zm12.2 3.3 3.7-2.4A1 1 0 0 1 22 8.75v6.5a1 1 0 0 1-1.6.85l-3.7-2.4V10.3Z" />
+        </svg>
+      ),
+    };
+  }
+
+  if (lower.includes('meet.google') || lower.includes('meeting') || lower.includes('live class')) {
+    return {
+      label: 'Google Meet',
+      category: 'forms',
+      iconWrap:
+        'bg-white dark:bg-slate-800 border-emerald-200 dark:border-emerald-800/60 shadow-[0_3px_10px_rgba(16,185,129,0.16)]',
       accentText: 'text-emerald-700 dark:text-emerald-400',
       icon: (
-        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
-          <rect x="3" y="6" width="13" height="12" rx="2.5" />
-          <path d="m16 10 5-3v10l-5-3v-4Z" strokeLinejoin="round" />
+        <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+          <path d="M14.5 11.2 18.8 7.6A1 1 0 0 1 20.5 8.4v7.2a1 1 0 0 1-1.7.8l-4.3-3.6v-1.6Z" fill="#00832D" />
+          <path d="M5 7h5.5v4H4V8a1 1 0 0 1 1-1Z" fill="#0066DA" />
+          <path d="M4 11h6.5v6H5a1 1 0 0 1-1-1v-5Z" fill="#2684FC" />
+          <path d="M10.5 7H14a1.5 1.5 0 0 1 1.5 1.5V11h-5V7Z" fill="#FFBA00" />
+          <path d="M10.5 11h5v4.5A1.5 1.5 0 0 1 14 17h-3.5v-6Z" fill="#00AC47" />
+          <path d="M15.5 11 18.8 7.6A1 1 0 0 1 20.5 8.4v2.6h-5Z" fill="#00AC47" />
         </svg>
       ),
     };
   }
+
   if (lower.includes('sheet') || lower.includes('spreadsheet') || lower.includes('docs.google.com/spreadsheets')) {
     return {
       label: 'Google Sheet',
       category: 'workspace',
-      iconWrap: 'bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 border-teal-200/80 dark:border-teal-800/60',
-      accentText: 'text-teal-700 dark:text-teal-400',
+      iconWrap:
+        'bg-white dark:bg-slate-800 border-emerald-200 dark:border-emerald-800/60 shadow-[0_3px_10px_rgba(15,157,88,0.16)]',
+      accentText: 'text-emerald-700 dark:text-emerald-400',
       icon: (
-        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
-          <rect x="4" y="3" width="16" height="18" rx="2" />
-          <path d="M4 9h16M4 15h16M10 9v12" />
+        <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+          <path d="M6 2.5h8.2L19.5 7.8V19.5A2 2 0 0 1 17.5 21.5h-11A2 2 0 0 1 4.5 19.5v-15A2 2 0 0 1 6 2.5Z" fill="#0F9D58" />
+          <path d="M14.2 2.5V7.8H19.5L14.2 2.5Z" fill="#87CEAC" />
+          <rect x="7.5" y="10.5" width="9" height="7.5" rx="0.8" fill="none" stroke="#FFFFFF" strokeWidth="1.35" />
+          <path d="M7.5 13.5h9M11.5 10.5v7.5" stroke="#FFFFFF" strokeWidth="1.3" />
         </svg>
       ),
     };
   }
-  if (lower.includes('drive.google.com') || lower.includes('drive') || lower.includes('docs.google.com')) {
+
+  if (lower.includes('docs.google.com/document') || (lower.includes('doc') && !lower.includes('drive'))) {
     return {
-      label: lower.includes('docs.google.com') && !lower.includes('drive') ? 'Google Docs' : 'Google Drive',
+      label: 'Google Docs',
       category: 'workspace',
-      iconWrap: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200/80 dark:border-amber-800/60',
+      iconWrap:
+        'bg-white dark:bg-slate-800 border-blue-200 dark:border-blue-800/60 shadow-[0_3px_10px_rgba(66,133,244,0.16)]',
+      accentText: 'text-blue-700 dark:text-blue-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+          <path d="M6 2.5h8.2L19.5 7.8V19.5A2 2 0 0 1 17.5 21.5h-11A2 2 0 0 1 4.5 19.5v-15A2 2 0 0 1 6 2.5Z" fill="#4285F4" />
+          <path d="M14.2 2.5V7.8H19.5L14.2 2.5Z" fill="#A1C2FA" />
+          <path d="M8 11.2h8M8 14h8M8 16.8h5.2" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      ),
+    };
+  }
+
+  if (lower.includes('drive.google.com') || lower.includes('drive')) {
+    return {
+      label: 'Google Drive',
+      category: 'workspace',
+      iconWrap:
+        'bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-800/60 shadow-[0_3px_10px_rgba(245,158,11,0.16)]',
       accentText: 'text-amber-700 dark:text-amber-400',
       icon: (
-        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
-          <path d="M9 3h6l6 10.5-3 5.5H6l-3-5.5L9 3Z" strokeLinejoin="round" />
-          <path d="M3 13.5h18M9 3l6 16M15 3l-6 16" />
+        <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+          <path d="M8.7 4h6.6l5.9 10.2-3.2 5.6H6L2.8 14.2 8.7 4Z" fill="#0F9D58" fillOpacity="0.1" />
+          <path d="M8.8 4h6.4l6 10.3h-6.4L8.8 4Z" fill="#FBBC04" />
+          <path d="M2.8 14.3 8.8 4l3.2 5.5-6 10.3-3.2-5.5Z" fill="#0F9D58" />
+          <path d="M6 19.8l3.2-5.5h12L18 19.8H6Z" fill="#4285F4" />
         </svg>
       ),
     };
   }
-  if (lower.includes('form') || lower.includes('forms') || lower.includes('registration') || lower.includes('apply') || lower.includes('portal')) {
+
+  if (
+    lower.includes('docs.google.com/forms') ||
+    lower.includes('forms.gle') ||
+    lower.includes('form') ||
+    lower.includes('registration') ||
+    lower.includes('apply')
+  ) {
     return {
-      label: 'Official Form',
+      label: 'Google Form',
       category: 'forms',
-      iconWrap: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-200/80 dark:border-indigo-800/60',
-      accentText: 'text-indigo-700 dark:text-indigo-400',
-      icon: <Briefcase size={18} strokeWidth={1.9} />,
+      iconWrap:
+        'bg-white dark:bg-slate-800 border-purple-200 dark:border-purple-800/60 shadow-[0_3px_10px_rgba(114,72,185,0.18)]',
+      accentText: 'text-purple-700 dark:text-purple-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+          <path d="M6 2.5h8.2L19.5 7.8V19.5A2 2 0 0 1 17.5 21.5h-11A2 2 0 0 1 4.5 19.5v-15A2 2 0 0 1 6 2.5Z" fill="#7248B9" />
+          <path d="M14.2 2.5V7.8H19.5L14.2 2.5Z" fill="#C4B5FD" />
+          <circle cx="8.6" cy="11.5" r="0.9" fill="#FFFFFF" />
+          <path d="M10.8 11.5h5.2" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="8.6" cy="14.3" r="0.9" fill="#FFFFFF" />
+          <path d="M10.8 14.3h5.2" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="8.6" cy="17.1" r="0.9" fill="#FFFFFF" />
+          <path d="M10.8 17.1h3.5" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      ),
     };
   }
+
+  if (lower.includes('attendance') || lower.includes('submit') || lower.includes('report') || lower.includes('check')) {
+    return {
+      label: 'Submission Portal',
+      category: 'forms',
+      iconWrap:
+        'bg-gradient-to-br from-[#0B4F9C] to-[#2563EB] text-white border-blue-400/40 shadow-[0_3px_10px_rgba(11,79,156,0.24)]',
+      accentText: 'text-[#0B4F9C] dark:text-blue-400',
+      icon: (
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-none stroke-current" strokeWidth="2" aria-hidden="true">
+          <rect x="5" y="4" width="14" height="17" rx="2.5" />
+          <path d="M9 4.5h6a1 1 0 0 0 1-1v0a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v0a1 1 0 0 0 1 1Z" fill="currentColor" stroke="none" />
+          <path d="m9 13 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    };
+  }
+
+  if (lower.includes('class') || lower.includes('course') || lower.includes('training') || lower.includes('learn')) {
+    return {
+      label: 'Training Portal',
+      category: 'forms',
+      iconWrap:
+        'bg-gradient-to-br from-[#4F46E5] to-[#6366F1] text-white border-indigo-400/40 shadow-[0_3px_10px_rgba(79,70,229,0.24)]',
+      accentText: 'text-indigo-700 dark:text-indigo-400',
+      icon: <GraduationCap size={20} strokeWidth={2} />,
+    };
+  }
+
   return {
     label: 'Web Portal',
     category: 'forms',
-    iconWrap: 'bg-[#EEF5FF] dark:bg-blue-950/60 text-[#0B4F9C] dark:text-blue-400 border-[#D6E6FF] dark:border-blue-800/60',
+    iconWrap:
+      'bg-gradient-to-br from-[#0B4F9C] to-[#1D4ED8] text-white border-blue-400/40 shadow-[0_3px_10px_rgba(11,79,156,0.24)]',
     accentText: 'text-[#0B4F9C] dark:text-blue-400',
-    icon: <Globe size={18} strokeWidth={1.9} />,
+    icon: <Globe size={20} strokeWidth={2} />,
   };
 }
 
