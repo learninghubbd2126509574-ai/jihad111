@@ -30,7 +30,6 @@ import {
 import {
   Crown,
   Award,
-  Copy,
   Megaphone,
   X,
   Send,
@@ -68,7 +67,6 @@ import {
 } from './types';
 import {
   compressImageFile,
-  copyTextToClipboard,
   handleFirestoreError,
   normalizeName,
   normalizeWhatsapp,
@@ -4778,23 +4776,6 @@ export default function App() {
     return computeUserSubmissionStats(currentAuthUser?.whatsapp || '', myMember?.id);
   }, [computeUserSubmissionStats, currentAuthUser, myMember]);
 
-  const handleCopyAllResults = async () => {
-    let text = `📊 Today's Performance Report (${format(new Date(), 'dd/MM/yyyy')})\n\n`;
-    text += `👑 Team Leaders:\n`;
-    sortedLeaders.forEach((m, i) => {
-      const r = results[m.id] || { lead: 0, convert: 0, personalLead: 0 };
-      text += `${i + 1}. ${m.name} - Convert: ${r.convert}, Lead: ${r.lead}, P.Lead: ${r.personalLead}\n`;
-    });
-    text += `\n🎓 Team Trainers:\n`;
-    sortedTrainers.forEach((m, i) => {
-      const r = results[m.id] || { lead: 0, convert: 0, personalLead: 0 };
-      text += `${i + 1}. ${m.name} - Convert: ${r.convert}, Lead: ${r.lead}, P.Lead: ${r.personalLead}\n`;
-    });
-    const ok = await copyTextToClipboard(text);
-    if (ok) showMsg('All results copied!', 'success');
-    else showMsg('Failed to copy results!', 'error');
-  };
-
   if (!isAuthReady || !isConfigReady) {
     return (
       <div
@@ -5008,15 +4989,6 @@ export default function App() {
                   {format(new Date(), 'EEEE, d MMMM yyyy')} · Live Team Submission &amp; STL Standings
                 </p>
               </div>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleCopyAllResults}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap"
-                >
-                  <Copy size={14} /> Copy All Results
-                </button>
-              )}
             </div>
 
             {(currentAuthUser || isAdmin) && (
