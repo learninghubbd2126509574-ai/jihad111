@@ -276,6 +276,33 @@
   animation: progressFill 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes giftWiggle {
+  0%, 42%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) rotate(-8deg) scale(1.04);
+  }
+  58% {
+    transform: translate3d(0, -2px, 0) rotate(8deg) scale(1.04);
+  }
+  66% {
+    transform: translate3d(0, -1px, 0) rotate(-5deg) scale(1.02);
+  }
+  74% {
+    transform: translate3d(0, 0, 0) rotate(4deg) scale(1);
+  }
+  82% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.animate-gift-wiggle {
+  transform-origin: center 75%;
+  animation: giftWiggle 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

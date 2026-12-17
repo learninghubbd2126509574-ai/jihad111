@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   BarChart3,
   ArrowRight,
-  Gift,
   X,
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
@@ -557,11 +556,11 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
         </div>
       </section>
 
-      {/* Dismissible Floating Gift Box Icon Only (Bottom-Right Corner) */}
+      {/* Dismissible Borderless Floating Gift Box Shape (Bottom-Right Corner) */}
       {!giftDismissed && (
         <div className="fixed right-3.5 sm:right-6 bottom-20 sm:bottom-22 z-[170] animate-slide-up">
           <div className="relative group">
-            {/* Cross Close Button */}
+            {/* Subtle Dismiss Close Button */}
             <button
               type="button"
               onClick={(e) => {
@@ -570,20 +569,64 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
               }}
               aria-label="Close gift box"
               title="Close"
-              className="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 rounded-full bg-white hover:bg-[#FEF2F2] text-[#475569] hover:text-[#DC2626] border border-[#E2E8F0] shadow-md flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute -top-1 -right-1 z-10 w-4 h-4 rounded-full bg-white/95 hover:bg-[#FEF2F2] text-[#64748B] hover:text-[#DC2626] shadow-xs flex items-center justify-center transition-colors cursor-pointer"
             >
-              <X size={11} strokeWidth={2.5} />
+              <X size={9} strokeWidth={2.75} />
             </button>
 
-            {/* Gift Box Icon Button */}
+            {/* Pure Gift Box Shape (No Outer Box or Border) */}
             <button
               type="button"
               onClick={onOpenNotice}
               aria-label="Open Offer Gift Box"
               title="View Offer"
-              className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F59E0B] via-[#EA580C] to-[#D97706] text-white border border-[#FCD34D] shadow-[0_8px_22px_rgba(234,88,12,0.35)] hover:shadow-[0_10px_28px_rgba(234,88,12,0.45)] active:scale-95 flex items-center justify-center transition-all cursor-pointer"
+              className="w-10 h-10 bg-transparent border-0 p-0 flex items-center justify-center active:scale-90 transition-transform cursor-pointer focus-visible:outline-none"
             >
-              <Gift size={23} strokeWidth={2} className="group-hover:scale-110 transition-transform" />
+              <svg
+                viewBox="0 0 40 40"
+                fill="none"
+                aria-hidden="true"
+                className="w-9 h-9 animate-gift-wiggle drop-shadow-[0_4px_10px_rgba(15,23,42,0.28)] group-hover:scale-110 transition-transform"
+              >
+                <defs>
+                  <linearGradient id="giftBodyGrad" x1="8" y1="18" x2="32" y2="36" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FB7185" />
+                    <stop offset="55%" stopColor="#E11D48" />
+                    <stop offset="100%" stopColor="#BE123C" />
+                  </linearGradient>
+                  <linearGradient id="giftLidGrad" x1="6" y1="12" x2="34" y2="19" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FDA4AF" />
+                    <stop offset="50%" stopColor="#F43F5E" />
+                    <stop offset="100%" stopColor="#E11D48" />
+                  </linearGradient>
+                  <linearGradient id="giftRibbonGrad" x1="16" y1="6" x2="24" y2="36" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FEF08A" />
+                    <stop offset="55%" stopColor="#FACC15" />
+                    <stop offset="100%" stopColor="#D97706" />
+                  </linearGradient>
+                </defs>
+                {/* Bow Left & Right Loops */}
+                <path
+                  d="M20 12.2C17.2 7.5 11.4 7.6 11.6 11.1C11.8 13.7 16.3 13.4 20 12.2Z"
+                  fill="url(#giftRibbonGrad)"
+                />
+                <path
+                  d="M20 12.2C22.8 7.5 28.6 7.6 28.4 11.1C28.2 13.7 23.7 13.4 20 12.2Z"
+                  fill="url(#giftRibbonGrad)"
+                />
+                {/* Box Body */}
+                <rect x="7.5" y="18.2" width="25" height="16.8" rx="3" fill="url(#giftBodyGrad)" />
+                {/* Lid Shadow */}
+                <rect x="7.5" y="18.2" width="25" height="2.4" fill="#9F1239" fillOpacity="0.28" />
+                {/* Box Lid */}
+                <rect x="5.5" y="12.2" width="29" height="6.6" rx="2.2" fill="url(#giftLidGrad)" />
+                {/* Vertical Gold Ribbon */}
+                <rect x="17.6" y="12.2" width="4.8" height="22.8" rx="0.8" fill="url(#giftRibbonGrad)" />
+                {/* Horizontal Gold Ribbon Accent on Body */}
+                <rect x="7.5" y="25.2" width="25" height="3.2" fill="url(#giftRibbonGrad)" fillOpacity="0.92" />
+                {/* Center Ribbon Knot */}
+                <circle cx="20" cy="12" r="2.2" fill="#FEF08A" />
+              </svg>
             </button>
           </div>
         </div>
