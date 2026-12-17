@@ -1475,6 +1475,75 @@ export default function App() {
     };
   }, [config.timerActive, config.timerEndTime, expireTimer]);
 
+  const autoStartLockRef = useRef<string>('');
+
+  const performClearResults = useCallback(
+    async (silent = false) => {
+      const emptyResults: Record<string, Result> = {};
+      members.forEach((m) => {
+        emptyResults[m.id] = {
+          id: m.id,
+          memberId: m.id,
+          lead: 0,
+          convert: 0,
+          personalLead: 0,
+          submitted: false,
+          updatedAt: null,
+        };
+        if (m.whatsapp) {
+          emptyResults[m.whatsapp] = {
+            id: m.whatsapp,
+            memberId: m.whatsapp,
+            lead: 0,
+            convert: 0,
+            personalLead: 0,
+            submitted: false,
+            updatedAt: null,
+          };
+        }
+      });
+      setResults(emptyResults);
+      if (!silent) {
+        showMsg("Today's submission data cleared instantly!", 'success');
+      }
+
+      const runFirestoreClear = async () => {
+        const snap = await getDocs(collection(db, 'results'));
+        const targetIds = new Set<string>();
+        snap.docs.forEach((d) => targetIds.add(d.id));
+        members.forEach((m) => {
+          if (m.id) targetIds.add(m.id);
+        });
+
+        const allIds = Array.from(targetIds);
+        for (let i = 0; i < allIds.length; i += 400) {
+          const chunk = allIds.slice(i, i + 400);
+          const batch = writeBatch(db);
+          for (const id of chunk) {
+            batch.set(doc(db, 'results', id), {
+              memberId: id,
+              lead: 0,
+              convert: 0,
+              personalLead: 0,
+              submitted: false,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+        }
+      };
+
+      if (silent) {
+        await runFirestoreClear();
+      } else {
+        runFirestoreClear().catch((err) => {
+          console.warn('Background clear results error:', err);
+        });
+      }
+    },
+    [members, showMsg]
+  );
+
   const startTimer = useCallback(
     async (overrideDuration?: number) => {
       try {
@@ -1482,6 +1551,12 @@ export default function App() {
         if (typeof duration !== 'number' || duration < 10 || isNaN(duration)) {
           duration = 1800;
         }
+
+        const shouldAutoClear = Boolean(config.autoTimerEnabled);
+        if (shouldAutoClear) {
+          await performClearResults(true);
+        }
+
         const now = Date.now();
         const endTime = now + duration * 1000;
         expiringTimerEndRef.current = 0;
@@ -1505,12 +1580,17 @@ export default function App() {
           timerDuration: duration,
         });
         const durationText = duration < 60 ? `${duration} seconds` : `${Math.round(duration / 60)} minutes`;
-        showMsg(`Submission session started for ${durationText}!`, 'success');
+        showMsg(
+          shouldAutoClear
+            ? `Today's submission data auto-cleared & session started (${durationText})!`
+            : `Submission session started for ${durationText}!`,
+          'success'
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'config/global', showMsg);
       }
     },
-    [showMsg, timerDurationSelect]
+    [config.autoTimerEnabled, performClearResults, showMsg, timerDurationSelect]
   );
 
   useEffect(() => {
@@ -1522,20 +1602,27 @@ export default function App() {
         .getMinutes()
         .toString()
         .padStart(2, '0')}`;
-      const todayDateStr = now.toISOString().split('T')[0];
+      const todayDateStr = format(now, 'yyyy-MM-dd');
       const currentAutoKey = `${todayDateStr}_${currentHHMM}`;
 
-      if (currentHHMM === config.autoTimerTime && config.lastAutoStartTime !== currentAutoKey) {
+      if (
+        currentHHMM === config.autoTimerTime &&
+        config.lastAutoStartTime !== currentAutoKey &&
+        autoStartLockRef.current !== currentAutoKey
+      ) {
+        autoStartLockRef.current = currentAutoKey;
         try {
           await updateDoc(doc(db, 'config', 'global'), { lastAutoStartTime: currentAutoKey });
           await startTimer(timerDurationSelect);
         } catch (err) {
+          autoStartLockRef.current = '';
           console.warn('Auto timer check failed:', err);
         }
       }
     };
 
-    const id = window.setInterval(checkAutoStart, 30000);
+    checkAutoStart();
+    const id = window.setInterval(checkAutoStart, 15000);
     return () => window.clearInterval(id);
   }, [
     isAdmin,
@@ -3984,61 +4071,7 @@ export default function App() {
         "This will reset today's session submissions, total converts, total leads, and elite performers back to zero.",
       onConfirm: async () => {
         setShowConfirm(null);
-        const emptyResults: Record<string, Result> = {};
-        members.forEach((m) => {
-          emptyResults[m.id] = {
-            id: m.id,
-            memberId: m.id,
-            lead: 0,
-            convert: 0,
-            personalLead: 0,
-            submitted: false,
-            updatedAt: null,
-          };
-          if (m.whatsapp) {
-            emptyResults[m.whatsapp] = {
-              id: m.whatsapp,
-              memberId: m.whatsapp,
-              lead: 0,
-              convert: 0,
-              personalLead: 0,
-              submitted: false,
-              updatedAt: null,
-            };
-          }
-        });
-        setResults(emptyResults);
-        showMsg("Today's submission data cleared instantly!", 'success');
-
-        (async () => {
-          try {
-            const snap = await getDocs(collection(db, 'results'));
-            const batch = writeBatch(db);
-            for (const d of snap.docs) {
-              batch.set(d.ref, {
-                memberId: d.id,
-                lead: 0,
-                convert: 0,
-                personalLead: 0,
-                submitted: false,
-                updatedAt: serverTimestamp(),
-              });
-            }
-            for (const m of members) {
-              batch.set(doc(db, 'results', m.id), {
-                memberId: m.id,
-                lead: 0,
-                convert: 0,
-                personalLead: 0,
-                submitted: false,
-                updatedAt: serverTimestamp(),
-              });
-            }
-            await batch.commit();
-          } catch (err) {
-            console.warn('Background clear results error:', err);
-          }
-        })();
+        await performClearResults(false);
       },
     });
   };

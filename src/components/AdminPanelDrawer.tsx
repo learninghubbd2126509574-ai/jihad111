@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Shield,
   X,
@@ -277,6 +277,12 @@ const AdminPanelDrawer: React.FC<AdminPanelDrawerProps> = ({
 }) => {
   const [autoTimeVal, setAutoTimeVal] = useState(config.autoTimerTime || '22:00');
 
+  useEffect(() => {
+    if (config.autoTimerTime) {
+      setAutoTimeVal(config.autoTimerTime);
+    }
+  }, [config.autoTimerTime]);
+
   if (!isOpen) return null;
 
   return (
@@ -474,14 +480,21 @@ const AdminPanelDrawer: React.FC<AdminPanelDrawerProps> = ({
               </div>
 
               <div className="bg-white border border-[#E5E7EB] p-4 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#0F172A]">Auto-Timer Schedule</h4>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-[#0F172A]">Auto-Timer Schedule</h4>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      {config.autoTimerEnabled
+                        ? 'Auto-clears today’s submission data when timer starts'
+                        : 'Enable to auto-start timer & clear today’s submission data'}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
                       updateAutoTimer(!config.autoTimerEnabled, autoTimeVal || '22:00')
                     }
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold border shrink-0 cursor-pointer transition-colors ${
                       config.autoTimerEnabled
                         ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
                         : 'bg-[#F4F6F9] text-[#64748B] border-[#E5E7EB]'
