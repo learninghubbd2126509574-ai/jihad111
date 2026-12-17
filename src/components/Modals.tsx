@@ -938,225 +938,462 @@ export const ApplicationForm = ({
     }
   };
 
+  const labelClass =
+    'block text-[11px] font-bold text-[#334155] dark:text-slate-300 mb-1.5 tracking-tight';
+  const inputClass =
+    'w-full h-10 bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-xl px-3 text-xs font-medium text-[#0F172A] dark:text-slate-100 placeholder-slate-400 outline-none focus:border-[#0B4F9C] focus:ring-2 focus:ring-[#0B4F9C]/15 transition-all';
+
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/45 animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/55 backdrop-blur-xs animate-fade-in"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="apply-position-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white border border-[#E5E7EB] rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-slide-up"
+        className="bg-white dark:bg-slate-900 border-t sm:border border-[#CBD5E1] dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-[0_24px_64px_rgba(15,23,42,0.28)] overflow-hidden animate-slide-up"
       >
-        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#EEF5FF] text-[#0B4F9C]">
-              <Briefcase size={18} />
+        {/* Mobile Drag Handle */}
+        <div className="sm:hidden pt-2.5 pb-1 bg-[#072B66] flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-white/30" aria-hidden="true" />
+        </div>
+
+        {/* Branded Header */}
+        <div className="px-5 py-4 bg-gradient-to-r from-[#072B66] via-[#0B4F9C] to-[#1363C6] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 text-amber-200 flex items-center justify-center shrink-0">
+              <Briefcase size={19} />
             </div>
-            <div>
-              <h3 className="text-base font-extrabold text-[#0F172A]">Team Member Application</h3>
-              <p className="text-[11px] text-[#64748B]">Fill in the form with accurate details</p>
+            <div className="min-w-0">
+              <h3
+                id="apply-position-title"
+                className="text-base sm:text-lg font-extrabold tracking-tight truncate"
+              >
+                Apply for Position
+              </h3>
+              <p className="text-[11px] text-sky-100/85 truncate">
+                Official Unity Earning recruitment &amp; verification form
+              </p>
             </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#F4F6F9] cursor-pointer"
+            aria-label="Close application form"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-3 custom-scrollbar">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              placeholder="Full Name *"
-              value={formData.fullName}
-              onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Father's Name *"
-              value={formData.fathersName}
-              onChange={(e) => setFormData({ ...formData, fathersName: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Mother's Name *"
-              value={formData.mothersName}
-              onChange={(e) => setFormData({ ...formData, mothersName: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="date"
-              required
-              value={formData.dob}
-              onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <select
-              value={formData.gender}
-              onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            >
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-            <input
-              type="text"
-              placeholder="Age"
-              value={formData.age}
-              onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <select
-              value={formData.maritalStatus}
-              onChange={(e) => setFormData({ ...formData, maritalStatus: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            >
-              <option value="Unmarried">Unmarried</option>
-              <option value="Married">Married</option>
-            </select>
-            <select
-              value={formData.hasChildren}
-              onChange={(e) => setFormData({ ...formData, hasChildren: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            >
-              <option value="No">Children: No</option>
-              <option value="Yes">Children: Yes</option>
-            </select>
-            <input
-              type="text"
-              placeholder="Religion"
-              value={formData.religion}
-              onChange={(e) => setFormData({ ...formData, religion: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Nationality"
-              value={formData.nationality}
-              onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="tel"
-              required
-              placeholder="Mobile Number *"
-              value={formData.mobileNumber}
-              onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs font-mono"
-            />
-            <input
-              type="tel"
-              required
-              placeholder="Guardian Mobile *"
-              value={formData.parentMobileNumber}
-              onChange={(e) => setFormData({ ...formData, parentMobileNumber: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs font-mono"
-            />
-            <select
-              value={formData.paymentMethod}
-              onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            >
-              <option value="bKash">bKash</option>
-              <option value="Nagad">Nagad</option>
-              <option value="Rocket">Rocket</option>
-            </select>
-            <input
-              type="tel"
-              placeholder="Payment Number"
-              value={formData.methodNumber}
-              onChange={(e) => setFormData({ ...formData, methodNumber: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs font-mono"
-            />
-            <input
-              type="email"
-              required
-              placeholder="Email Address *"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Present Address *"
-              value={formData.presentAddress}
-              onChange={(e) => setFormData({ ...formData, presentAddress: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
-            />
-            <input
-              type="text"
-              placeholder="Permanent Address"
-              value={formData.permanentAddress}
-              onChange={(e) => setFormData({ ...formData, permanentAddress: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
-            />
-            <input
-              type="text"
-              placeholder="Highest Qualification"
-              value={formData.highestQualification}
-              onChange={(e) => setFormData({ ...formData, highestQualification: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Passing Year"
-              value={formData.passingYear}
-              onChange={(e) => setFormData({ ...formData, passingYear: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Occupation"
-              value={formData.occupation}
-              onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Any Time Constraint?"
-              value={formData.timeIssue}
-              onChange={(e) => setFormData({ ...formData, timeIssue: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Available Regularly?"
-              value={formData.regularTime}
-              onChange={(e) => setFormData({ ...formData, regularTime: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Joining Duration"
-              value={formData.joiningDuration}
-              onChange={(e) => setFormData({ ...formData, joiningDuration: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Total Converts"
-              value={formData.totalConverts}
-              onChange={(e) => setFormData({ ...formData, totalConverts: e.target.value })}
-              className="fintech-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
-            />
+        {/* Structured Scrollable Form */}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-[#F8FAFC] dark:bg-slate-950/40 custom-scrollbar">
+            {/* Section 1: Personal Identity */}
+            <section className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
+                <div className="w-7 h-7 rounded-lg bg-[#EEF5FF] dark:bg-blue-950/60 text-[#0B4F9C] dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <Users size={15} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-slate-100">
+                    1. Personal Identity
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                    Legal identity &amp; family details
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>
+                    Full Name <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter your full name"
+                    value={formData.fullName}
+                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Father&apos;s Name <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Father's full name"
+                    value={formData.fathersName}
+                    onChange={(e) => setFormData({ ...formData, fathersName: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Mother&apos;s Name <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Mother's full name"
+                    value={formData.mothersName}
+                    onChange={(e) => setFormData({ ...formData, mothersName: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Date of Birth <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={formData.dob}
+                    onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Age (Years)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 22"
+                    value={formData.age}
+                    onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Gender</label>
+                  <select
+                    value={formData.gender}
+                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Marital Status</label>
+                  <select
+                    value={formData.maritalStatus}
+                    onChange={(e) => setFormData({ ...formData, maritalStatus: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="Unmarried">Unmarried</option>
+                    <option value="Married">Married</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Do You Have Children?</label>
+                  <select
+                    value={formData.hasChildren}
+                    onChange={(e) => setFormData({ ...formData, hasChildren: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Religion</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Islam"
+                    value={formData.religion}
+                    onChange={(e) => setFormData({ ...formData, religion: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Nationality</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Bangladeshi"
+                    value={formData.nationality}
+                    onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 2: Contact, Address & Payout */}
+            <section className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
+                <div className="w-7 h-7 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CreditCard size={15} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-slate-100">
+                    2. Contact, Address &amp; Payout
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                    Communication numbers, residential address &amp; payment account
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className={labelClass}>
+                    Mobile Number <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="01XXXXXXXXX"
+                    value={formData.mobileNumber}
+                    onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Guardian Mobile Number <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="01XXXXXXXXX"
+                    value={formData.parentMobileNumber}
+                    onChange={(e) =>
+                      setFormData({ ...formData, parentMobileNumber: e.target.value })
+                    }
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>
+                    Email Address <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Payment Method</label>
+                  <select
+                    value={formData.paymentMethod}
+                    onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Rocket">Rocket</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Payment Account Number</label>
+                  <input
+                    type="tel"
+                    placeholder="01XXXXXXXXX"
+                    value={formData.methodNumber}
+                    onChange={(e) => setFormData({ ...formData, methodNumber: e.target.value })}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>
+                    Present Address <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="House / Road / Area / District"
+                    value={formData.presentAddress}
+                    onChange={(e) => setFormData({ ...formData, presentAddress: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Permanent Address</label>
+                  <input
+                    type="text"
+                    placeholder="Village / Post / Thana / District"
+                    value={formData.permanentAddress}
+                    onChange={(e) => setFormData({ ...formData, permanentAddress: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 3: Education & Occupation */}
+            <section className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
+                <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] dark:bg-indigo-950/60 text-[#5B21B6] dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <GraduationCap size={15} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-slate-100">
+                    3. Education &amp; Background
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                    Academic qualification &amp; current profession
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className={labelClass}>Highest Qualification</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. HSC / Honours / Masters"
+                    value={formData.highestQualification}
+                    onChange={(e) =>
+                      setFormData({ ...formData, highestQualification: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Passing Year</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 2024"
+                    value={formData.passingYear}
+                    onChange={(e) => setFormData({ ...formData, passingYear: e.target.value })}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Current Occupation</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Student / Freelancer / Job Holder"
+                    value={formData.occupation}
+                    onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 4: Availability & Performance Track Record */}
+            <section className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
+                <div className="w-7 h-7 rounded-lg bg-[#FFF7ED] dark:bg-amber-950/60 text-[#D97706] dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Clock size={15} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] dark:text-slate-100">
+                    4. Availability &amp; Experience
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                    Work schedule &amp; past conversion record
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className={labelClass}>Any Time Constraint?</label>
+                  <select
+                    value={formData.timeIssue}
+                    onChange={(e) => setFormData({ ...formData, timeIssue: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Available Regularly?</label>
+                  <select
+                    value={formData.regularTime}
+                    onChange={(e) => setFormData({ ...formData, regularTime: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Joining Duration</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 6 Months / 1 Year"
+                    value={formData.joiningDuration}
+                    onChange={(e) => setFormData({ ...formData, joiningDuration: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Total Verified Converts</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 25"
+                    value={formData.totalConverts}
+                    onChange={(e) => setFormData({ ...formData, totalConverts: e.target.value })}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+              </div>
+            </section>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {submitting ? 'Submitting...' : 'Submit Application'}
-          </button>
+          {/* Sticky Footer Actions */}
+          <div className="px-4 py-3.5 sm:px-5 bg-white dark:bg-slate-900 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[#475569] dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 min-h-[44px] bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_6px_16px_rgba(11,79,156,0.24)] transition-all cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>Submitting Application...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={16} />
+                  <span>Submit Application</span>
+                </>
+              )}
+            </button>
+          </div>
         </form>
       </div>
     </div>
