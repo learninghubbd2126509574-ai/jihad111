@@ -1457,6 +1457,7 @@ export const RankingBoardModal = ({
   allTrainers,
   approvedUsers = [],
   rosterMembers = [],
+  results = {},
   customLogo,
   onClose,
   isActive,
@@ -1474,6 +1475,7 @@ export const RankingBoardModal = ({
   onClose: () => void;
   isActive: boolean;
 }) => {
+  const isLeaderBoard = title.toLowerCase().includes('leader');
   const findAvatar = (name: string) => {
     const clean = normalizeName(name);
     if (!clean) return undefined;
@@ -1485,12 +1487,31 @@ export const RankingBoardModal = ({
       (u) => normalizeName(u.fullName) === clean
     )?.profilePic;
   };
+  const findTodayResult = (m: RankingMember): Result | undefined => {
+    if (results[m.id]?.submitted) return results[m.id];
+    const cleanName = normalizeName(m.name || '');
+    const wa = normalizeWhatsapp((m as any).whatsapp || '');
+    if (wa) {
+      if (results[wa]?.submitted) return results[wa];
+      if (results[`member_${wa}`]?.submitted) return results[`member_${wa}`];
+    }
+    const rosterMatch = rosterMembers.find(
+      (rm) =>
+        (wa && normalizeWhatsapp(rm.whatsapp) === wa) ||
+        (cleanName && normalizeName(rm.name) === cleanName)
+    );
+    if (rosterMatch && results[rosterMatch.id]?.submitted) {
+      return results[rosterMatch.id];
+    }
+    return results[m.id];
+  };
   const dedupedMembers = React.useMemo(() => deduplicateRankingMembers(members), [members]);
   const dedupedAllLeaders = React.useMemo(() => deduplicateRankingMembers(allLeaders), [allLeaders]);
   const dedupedAllTrainers = React.useMemo(() => deduplicateRankingMembers(allTrainers), [allTrainers]);
   const sortedMembers = [...dedupedMembers].sort((a, b) => (b.score || 0) - (a.score || 0));
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
+  const [selectedMember, setSelectedMember] = useState<{ member: RankingMember; rank: number } | null>(null);
   const exportRef = useRef<HTMLDivElement>(null);
 
   const handleDownloadPdf = async () => {
@@ -1564,12 +1585,14 @@ export const RankingBoardModal = ({
             <p className="text-xs text-[#64748B] text-center py-12">No data available</p>
           ) : (
             sortedMembers.map((m, idx) => (
-              <div
+              <button
+                type="button"
                 key={m.id}
-                className={`flex items-center justify-between gap-3 p-3 rounded-xl border ${
+                onClick={() => setSelectedMember({ member: m, rank: idx + 1 })}
+                className={`w-full text-left flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
                   idx < 3
-                    ? 'bg-[#FFF9E6] border-[#FDE68A]'
-                    : 'bg-[#F8FAFC] border-[#E5E7EB]'
+                    ? 'bg-[#FFF9E6] hover:bg-[#FEF3C7]/70 border-[#FDE68A]'
+                    : 'bg-[#F8FAFC] hover:bg-[#EEF5FF]/60 border-[#E5E7EB]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 flex-1 min-w-0">
@@ -1588,7 +1611,7 @@ export const RankingBoardModal = ({
                     <CartoonAvatar src={findAvatar(m.name)} name={m.name} />
                   </div>
                   <span className="text-sm font-bold text-[#0F172A] leading-snug break-words">
-                    {formatMemberName(m.name, title.toLowerCase().includes('leader') ? 'leader' : 'trainer')}
+                    {formatMemberName(m.name, isLeaderBoard ? 'leader' : 'trainer')}
                   </span>
                 </div>
                 <span
@@ -1600,7 +1623,7 @@ export const RankingBoardModal = ({
                 >
                   {m.score || 0}
                 </span>
-              </div>
+              </button>
             ))
           )}
         </div>
@@ -1614,6 +1637,92 @@ export const RankingBoardModal = ({
           />
         </div>
       </div>
+
+      {selectedMember && (() => {
+        const { member, rank } = selectedMember;
+        const todayRes = findTodayResult(member);
+        const todayConv = todayRes?.submitted ? todayRes.convert || 0 : 0;
+        const todayLeads = todayRes?.submitted
+          ? (todayRes.lead || 0) + (todayRes.personalLead || 0)
+          : 0;
+        return (
+          <div
+            className="fixed inset-0 z-[1050] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedMember(null);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border border-[#E5E7EB] rounded-t-3xl sm:rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl animate-slide-up"
+            >
+              <div className="px-5 py-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#0B4F9C]/25 bg-white shrink-0">
+                    <CartoonAvatar src={findAvatar(member.name)} name={member.name} />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-base font-extrabold text-[#0F172A] truncate">
+                      {formatMemberName(member.name, isLeaderBoard ? 'leader' : 'trainer')}
+                    </h4>
+                    <div className="flex items-center gap-1.5 text-xs text-[#64748B] font-medium mt-0.5">
+                      <span>{isLeaderBoard ? 'Team Leader' : 'Team Trainer'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono font-bold text-[#0B4F9C]">Rank #{rank}</span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="min-w-[40px] min-h-[40px] rounded-xl text-[#64748B] hover:text-[#0F172A] hover:bg-white flex items-center justify-center cursor-pointer"
+                  aria-label="Close member profile"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="px-5 py-3 divide-y divide-[#E5E7EB]">
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] font-medium">Total Verified Converts</span>
+                  <span className="font-mono tabular-nums font-extrabold text-[#0B4F9C]">
+                    {member.score || 0}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] font-medium">Today&apos;s Converts</span>
+                  <span className="font-mono tabular-nums font-extrabold text-[#047857]">
+                    +{todayConv}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] font-medium">Today&apos;s Leads</span>
+                  <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                    {todayLeads}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] font-medium">Session Status</span>
+                  <span className={`font-semibold ${todayRes?.submitted ? 'text-[#047857]' : 'text-[#64748B]'}`}>
+                    {todayRes?.submitted ? 'Submitted' : 'Pending'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E5E7EB]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="w-full min-h-[42px] rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  Close Profile
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -133,6 +133,19 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
 }) => {
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [giftDismissed, setGiftDismissed] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<{
+    member: RankedDisplayMember;
+    rank?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!selectedProfile) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedProfile(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedProfile]);
 
   useEffect(() => {
     const video = heroVideoRef.current;
@@ -277,119 +290,161 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
           ))}
         </div>
 
-        {/* Elite Team Leader & Elite Team Trainer (Compact Premium Highlight) */}
+        {/* Elite Team Leader & Elite Team Trainer (Crisp Editorial Spotlight Cards) */}
         {(eliteLeader || eliteTrainer) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {eliteLeader && (
-              <div className="relative overflow-hidden rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 bg-gradient-to-br from-[#071630] via-[#0B2859] to-[#113E82] border border-[#F59E0B]/45 shadow-[0_10px_26px_rgba(7,22,48,0.22),inset_0_1px_0_rgba(253,230,138,0.22)]">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FCD34D]/85 to-transparent"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#F59E0B]/15 blur-2xl"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-12 -left-8 w-28 h-28 rounded-full bg-[#3B82F6]/20 blur-2xl"
-                />
-                <div className="relative shrink-0">
-                  <div className="w-13 h-13 rounded-full p-[2px] bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#D97706] shadow-[0_4px_14px_rgba(245,158,11,0.35)]">
-                    <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-[#0B2859]">
-                      <CartoonAvatar src={findAvatar(eliteLeader.name)} name={eliteLeader.name} />
-                    </div>
-                  </div>
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#092047] border border-[#FCD34D]/75 shadow-md flex items-center justify-center">
-                    <EliteLeaderEmblem className="w-4.5 h-4.5" />
-                  </div>
-                </div>
-                <div className="relative flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-[#FDE68A] uppercase tracking-wider flex items-center gap-1.5">
-                      <EliteLeaderEmblem className="w-4 h-4 shrink-0" />
-                      <span>Elite Team Leader</span>
+              <button
+                type="button"
+                onClick={() => setSelectedProfile({ member: eliteLeader, rank: 1 })}
+                className="group text-left w-full rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-[#C7DCFF] dark:border-blue-800/60 hover:border-[#0B4F9C]/55 shadow-[0_6px_20px_rgba(11,79,156,0.08)] hover:shadow-[0_10px_28px_rgba(11,79,156,0.14)] transition-all cursor-pointer"
+              >
+                <div className="px-4 py-2.5 bg-gradient-to-r from-[#EEF5FF] via-[#F7FAFF] to-[#FFFBEB] dark:from-blue-950/60 dark:to-slate-900 border-b border-[#DCE9FF] dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <EliteLeaderEmblem className="w-4.5 h-4.5 shrink-0" />
+                    <span className="text-[11px] font-extrabold text-[#0B4F9C] dark:text-blue-300 uppercase tracking-wider truncate">
+                      Elite Team Leader
                     </span>
-                    {topOverall?.id === eliteLeader.id && (
-                      <span className="text-[10px] font-extrabold text-[#FCD34D] tracking-wide whitespace-nowrap">
-                        ★ Overall #1
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold">
+                    {topOverall?.id === eliteLeader.id ? (
+                      <span className="text-[#B45309] dark:text-amber-300 whitespace-nowrap">
+                        ★ #1 Overall
+                      </span>
+                    ) : (
+                      <span className="text-[#0B4F9C]/80 dark:text-blue-300 whitespace-nowrap">
+                        Profile
                       </span>
                     )}
-                  </div>
-                  <div className="text-sm sm:text-base font-extrabold text-white truncate mt-0.5">
-                    {formatMemberName(eliteLeader.name, 'leader')}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] sm:text-xs font-mono tabular-nums">
-                    <span className="text-[#93C5FD] font-bold whitespace-nowrap">
-                      Total: {eliteLeader.score || 0}
-                    </span>
-                    <span aria-hidden="true" className="text-white/30">·</span>
-                    <span className="text-[#6EE7B7] font-bold whitespace-nowrap">
-                      Today: {eliteLeader.result?.convert || 0}
-                    </span>
-                    <span aria-hidden="true" className="text-white/30">·</span>
-                    <span className="text-[#E2E8F0] font-medium whitespace-nowrap">
-                      Leads: {eliteLeader.result?.submitted ? (eliteLeader.result.lead || 0) + (eliteLeader.result.personalLead || 0) : (eliteLeader.leads ?? 0)}
-                    </span>
+                    <ChevronRight
+                      size={13}
+                      className="text-[#0B4F9C]/70 group-hover:translate-x-0.5 transition-transform"
+                    />
                   </div>
                 </div>
-              </div>
+
+                <div className="p-3.5 sm:p-4 flex items-center gap-3.5">
+                  <div className="relative shrink-0">
+                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full p-[2px] bg-gradient-to-br from-[#F59E0B] via-[#FCD34D] to-[#0B4F9C] shadow-xs">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-white dark:ring-slate-900">
+                        <CartoonAvatar src={findAvatar(eliteLeader.name)} name={eliteLeader.name} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-slate-100 truncate">
+                      {formatMemberName(eliteLeader.name, 'leader')}
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0]/80 dark:border-slate-800 rounded-xl py-1.5 px-1">
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Total
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0B4F9C] dark:text-blue-300">
+                          {eliteLeader.score || 0}
+                        </span>
+                      </div>
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Today
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#047857] dark:text-emerald-400">
+                          +{eliteLeader.result?.convert || 0}
+                        </span>
+                      </div>
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Leads
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0F172A] dark:text-slate-200">
+                          {eliteLeader.result?.submitted
+                            ? (eliteLeader.result.lead || 0) + (eliteLeader.result.personalLead || 0)
+                            : eliteLeader.leads ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </button>
             )}
 
             {eliteTrainer && (
-              <div className="relative overflow-hidden rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 bg-gradient-to-br from-[#04241C] via-[#063E30] to-[#095C46] border border-[#FCD34D]/40 shadow-[0_10px_26px_rgba(4,36,28,0.22),inset_0_1px_0_rgba(167,243,208,0.2)]">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FCD34D]/80 to-transparent"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#10B981]/20 blur-2xl"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-12 -left-8 w-28 h-28 rounded-full bg-[#F59E0B]/12 blur-2xl"
-                />
-                <div className="relative shrink-0">
-                  <div className="w-13 h-13 rounded-full p-[2px] bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#10B981] shadow-[0_4px_14px_rgba(16,185,129,0.32)]">
-                    <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-[#063E30]">
-                      <CartoonAvatar src={findAvatar(eliteTrainer.name)} name={eliteTrainer.name} />
-                    </div>
-                  </div>
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#053126] border border-[#FDE68A]/75 shadow-md flex items-center justify-center">
-                    <EliteTrainerEmblem className="w-4.5 h-4.5" />
-                  </div>
-                </div>
-                <div className="relative flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-[#A7F3D0] uppercase tracking-wider flex items-center gap-1.5">
-                      <EliteTrainerEmblem className="w-4 h-4 shrink-0" />
-                      <span>Elite Team Trainer</span>
+              <button
+                type="button"
+                onClick={() => setSelectedProfile({ member: eliteTrainer, rank: 1 })}
+                className="group text-left w-full rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-[#B6EBCD] dark:border-emerald-800/60 hover:border-[#047857]/55 shadow-[0_6px_20px_rgba(4,120,87,0.08)] hover:shadow-[0_10px_28px_rgba(4,120,87,0.14)] transition-all cursor-pointer"
+              >
+                <div className="px-4 py-2.5 bg-gradient-to-r from-[#ECFDF5] via-[#F4FEF8] to-[#FFFBEB] dark:from-emerald-950/60 dark:to-slate-900 border-b border-[#D1FAE5] dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <EliteTrainerEmblem className="w-4.5 h-4.5 shrink-0" />
+                    <span className="text-[11px] font-extrabold text-[#047857] dark:text-emerald-300 uppercase tracking-wider truncate">
+                      Elite Team Trainer
                     </span>
-                    {topOverall?.id === eliteTrainer.id && (
-                      <span className="text-[10px] font-extrabold text-[#FCD34D] tracking-wide whitespace-nowrap">
-                        ★ Overall #1
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold">
+                    {topOverall?.id === eliteTrainer.id ? (
+                      <span className="text-[#B45309] dark:text-amber-300 whitespace-nowrap">
+                        ★ #1 Overall
+                      </span>
+                    ) : (
+                      <span className="text-[#047857]/85 dark:text-emerald-300 whitespace-nowrap">
+                        Profile
                       </span>
                     )}
-                  </div>
-                  <div className="text-sm sm:text-base font-extrabold text-white truncate mt-0.5">
-                    {formatMemberName(eliteTrainer.name, 'trainer')}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] sm:text-xs font-mono tabular-nums">
-                    <span className="text-[#6EE7B7] font-bold whitespace-nowrap">
-                      Total: {eliteTrainer.score || 0}
-                    </span>
-                    <span aria-hidden="true" className="text-white/30">·</span>
-                    <span className="text-[#FDE68A] font-bold whitespace-nowrap">
-                      Today: {eliteTrainer.result?.convert || 0}
-                    </span>
-                    <span aria-hidden="true" className="text-white/30">·</span>
-                    <span className="text-[#E2E8F0] font-medium whitespace-nowrap">
-                      Leads: {eliteTrainer.result?.submitted ? (eliteTrainer.result.lead || 0) + (eliteTrainer.result.personalLead || 0) : (eliteTrainer.leads ?? 0)}
-                    </span>
+                    <ChevronRight
+                      size={13}
+                      className="text-[#047857]/70 group-hover:translate-x-0.5 transition-transform"
+                    />
                   </div>
                 </div>
-              </div>
+
+                <div className="p-3.5 sm:p-4 flex items-center gap-3.5">
+                  <div className="relative shrink-0">
+                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full p-[2px] bg-gradient-to-br from-[#F59E0B] via-[#34D399] to-[#047857] shadow-xs">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-white dark:ring-slate-900">
+                        <CartoonAvatar src={findAvatar(eliteTrainer.name)} name={eliteTrainer.name} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-slate-100 truncate">
+                      {formatMemberName(eliteTrainer.name, 'trainer')}
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0]/80 dark:border-slate-800 rounded-xl py-1.5 px-1">
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Total
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#047857] dark:text-emerald-300">
+                          {eliteTrainer.score || 0}
+                        </span>
+                      </div>
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Today
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#B45309] dark:text-amber-300">
+                          +{eliteTrainer.result?.convert || 0}
+                        </span>
+                      </div>
+                      <div className="text-center px-1">
+                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
+                          Leads
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0F172A] dark:text-slate-200">
+                          {eliteTrainer.result?.submitted
+                            ? (eliteTrainer.result.lead || 0) + (eliteTrainer.result.personalLead || 0)
+                            : eliteTrainer.leads ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </button>
             )}
           </div>
         )}
@@ -429,9 +484,11 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                           submitted: false,
                         };
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={member.id}
-                        className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
+                        onClick={() => setSelectedProfile({ member, rank: i + 1 })}
+                        className="w-full text-left p-2.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF5FF]/70 border border-[#E2E8F0] hover:border-[#BFD7F7] flex items-center justify-between gap-3 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="w-6 text-center font-mono tabular-nums text-xs font-bold text-[#0B4F9C]">
@@ -449,7 +506,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                         </div>
                         <div className="text-right shrink-0 flex flex-col items-end">
                           {result.convert > 0 && (
-                            <span className="text-[10px] font-bold font-mono tabular-nums text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] px-1.5 py-0.5 rounded-md leading-none mb-1">
+                            <span className="text-[10px] font-bold font-mono tabular-nums text-[#047857] leading-none mb-1">
                               +{result.convert} Today
                             </span>
                           )}
@@ -457,7 +514,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                             Total: {member.score || 0}
                           </div>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -508,9 +565,11 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                           submitted: false,
                         };
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={member.id}
-                        className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
+                        onClick={() => setSelectedProfile({ member, rank: i + 1 })}
+                        className="w-full text-left p-2.5 rounded-xl bg-[#F8FAFC] hover:bg-[#ECFDF5]/70 border border-[#E2E8F0] hover:border-[#A7F3D0] flex items-center justify-between gap-3 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="w-6 text-center font-mono tabular-nums text-xs font-bold text-[#047857]">
@@ -528,7 +587,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                         </div>
                         <div className="text-right shrink-0 flex flex-col items-end">
                           {result.convert > 0 && (
-                            <span className="text-[10px] font-bold font-mono tabular-nums text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] px-1.5 py-0.5 rounded-md leading-none mb-1">
+                            <span className="text-[10px] font-bold font-mono tabular-nums text-[#047857] leading-none mb-1">
                               +{result.convert} Today
                             </span>
                           )}
@@ -536,7 +595,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                             Total: {member.score || 0}
                           </div>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -631,6 +690,170 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
           </div>
         </div>
       )}
+      {/* Leader / Trainer Profile Overview Modal */}
+      {selectedProfile && (() => {
+        const { member, rank } = selectedProfile;
+        const isLeader = member.type === 'leader';
+        const res = member.result?.submitted
+          ? member.result
+          : results[member.id] ||
+            member.result || {
+              lead: 0,
+              convert: 0,
+              personalLead: 0,
+              submitted: false,
+            };
+        const todayTotalLeads = res.submitted
+          ? (res.lead || 0) + (res.personalLead || 0)
+          : member.leads ?? 0;
+
+        return (
+          <div
+            className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-xs animate-fade-in"
+            onClick={() => setSelectedProfile(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Member Performance Profile"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 border-t sm:border border-[#E2E8F0] dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-slide-up"
+            >
+              {/* Top Role Header */}
+              <div
+                className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+                  isLeader
+                    ? 'bg-gradient-to-r from-[#EEF5FF] to-[#F8FAFC] border-[#DCE9FF] dark:from-blue-950/60 dark:to-slate-900 dark:border-slate-800'
+                    : 'bg-gradient-to-r from-[#ECFDF5] to-[#F8FAFC] border-[#D1FAE5] dark:from-emerald-950/60 dark:to-slate-900 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {isLeader ? (
+                    <EliteLeaderEmblem className="w-5 h-5 shrink-0" />
+                  ) : (
+                    <EliteTrainerEmblem className="w-5 h-5 shrink-0" />
+                  )}
+                  <span
+                    className={`text-xs font-extrabold uppercase tracking-wider truncate ${
+                      isLeader ? 'text-[#0B4F9C] dark:text-blue-300' : 'text-[#047857] dark:text-emerald-300'
+                    }`}
+                  >
+                    {isLeader ? 'Team Leader Profile' : 'Team Trainer Profile'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfile(null)}
+                  aria-label="Close profile"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-white/80 hover:bg-white dark:bg-slate-800 text-[#64748B] hover:text-[#0F172A] dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Identity Block */}
+              <div className="px-5 pt-5 pb-4 flex items-center gap-4 border-b border-[#E5E7EB] dark:border-slate-800">
+                <div
+                  className={`w-16 h-16 rounded-full p-[2px] shrink-0 bg-gradient-to-br ${
+                    isLeader
+                      ? 'from-[#F59E0B] via-[#FCD34D] to-[#0B4F9C]'
+                      : 'from-[#F59E0B] via-[#34D399] to-[#047857]'
+                  }`}
+                >
+                  <div className="w-full h-full rounded-full overflow-hidden bg-white ring-2 ring-white dark:ring-slate-900">
+                    <CartoonAvatar src={findAvatar(member.name)} name={member.name} />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold text-[#0F172A] dark:text-slate-100 truncate">
+                    {formatMemberName(member.name, member.type)}
+                  </h3>
+                  <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400 mt-0.5 font-medium">
+                    <span>{isLeader ? 'Team Leader' : 'Team Trainer'}</span>
+                    {rank && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono font-bold text-[#0B4F9C] dark:text-blue-300">
+                          Rank #{rank}
+                        </span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span className={res.submitted ? 'text-[#047857] font-semibold' : 'text-[#64748B]'}>
+                      {res.submitted ? 'Submitted' : 'Pending'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean Metrics List */}
+              <div className="px-5 py-4 divide-y divide-[#E5E7EB] dark:divide-slate-800">
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] dark:text-slate-400 font-medium">
+                    Total Verified Converts
+                  </span>
+                  <span
+                    className={`font-mono tabular-nums font-extrabold text-base ${
+                      isLeader ? 'text-[#0B4F9C] dark:text-blue-300' : 'text-[#047857] dark:text-emerald-400'
+                    }`}
+                  >
+                    {member.score || 0}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] dark:text-slate-400 font-medium">
+                    Today&apos;s Session Converts
+                  </span>
+                  <span className="font-mono tabular-nums font-extrabold text-[#047857] dark:text-emerald-400">
+                    +{res.convert || 0}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between text-sm">
+                  <span className="text-[#64748B] dark:text-slate-400 font-medium">
+                    Today&apos;s Total Leads
+                  </span>
+                  <span className="font-mono tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
+                    {todayTotalLeads}
+                  </span>
+                </div>
+                {res.personalLead > 0 && (
+                  <div className="py-2.5 flex items-center justify-between text-sm">
+                    <span className="text-[#64748B] dark:text-slate-400 font-medium">
+                      Today&apos;s Personal Leads
+                    </span>
+                    <span className="font-mono tabular-nums font-bold text-[#0B4F9C] dark:text-blue-300">
+                      {res.personalLead}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Action */}
+              <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/50 border-t border-[#E5E7EB] dark:border-slate-800 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProfile(null);
+                    if (isLeader) onOpenLeaderRanking();
+                    else onOpenTrainerRanking();
+                  }}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#0B4F9C] hover:bg-[#094182] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <span>Full Ranking Board</span>
+                  <ArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfile(null)}
+                  className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-200 border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
