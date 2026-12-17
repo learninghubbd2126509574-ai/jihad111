@@ -88,37 +88,37 @@ function SharedNumericPad({
     <>
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-[#0F172A]/45 z-[9998] animate-fade-in"
+        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-[9998] animate-fade-in"
       />
 
       <div className="fixed inset-x-0 bottom-0 z-[9999] flex justify-center pointer-events-none animate-slide-up">
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-[420px] bg-white border border-b-0 border-[#E5E7EB] shadow-[0_-14px_38px_rgba(15,23,42,0.14)] rounded-t-3xl px-4 pt-3 pb-6 pointer-events-auto select-none"
+          className="w-full max-w-[380px] bg-slate-950/55 backdrop-blur-2xl backdrop-saturate-150 border border-b-0 border-white/25 shadow-[0_-16px_48px_rgba(2,6,23,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] rounded-t-3xl px-4 pt-3 pb-5 pointer-events-auto select-none text-white"
         >
           {/* Sheet Handle */}
-          <div className="w-10 h-1 rounded-full bg-[#CBD5E1] mx-auto mb-3" />
+          <div className="w-10 h-1 rounded-full bg-white/35 mx-auto mb-3" />
 
           {/* Header Bar */}
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-[#EEF5FF] text-[#0B4F9C] flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-white/15 border border-white/20 text-sky-300 flex items-center justify-center shrink-0">
                 {isPhone ? <Smartphone size={14} strokeWidth={2} /> : <Lock size={14} strokeWidth={2} />}
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0F172A] truncate">
+              <span className="text-xs font-bold uppercase tracking-wider text-white/95 truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
                 {resolvedTitle}
               </span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] text-[#64748B] font-mono tabular-nums font-semibold">
+              <span className="text-[11px] text-white/75 font-mono tabular-nums font-semibold">
                 {value.length} {value.length === 1 ? 'digit' : 'digits'}
               </span>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close keypad"
-                className="w-7 h-7 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-white/12 hover:bg-white/22 border border-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X size={14} />
               </button>
@@ -126,14 +126,14 @@ function SharedNumericPad({
           </div>
 
           {/* Digital Readout Screen */}
-          <div className="mb-3 bg-[#F8FAFC] rounded-2xl px-3.5 py-3 border border-[#CBD5E1] focus-within:border-[#0B4F9C] flex items-center justify-between gap-2 min-h-[54px]">
+          <div className="mb-3 bg-white/10 backdrop-blur-md rounded-2xl px-3.5 py-2.5 border border-white/25 focus-within:border-sky-300/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center justify-between gap-2 min-h-[52px]">
             <div className="flex items-center overflow-x-auto custom-scrollbar flex-1 min-w-0">
               {value ? (
-                <span className="text-[22px] font-bold font-mono tabular-nums text-[#0F172A] tracking-[0.14em] leading-none">
+                <span className="text-[22px] font-bold font-mono tabular-nums text-white tracking-[0.14em] leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)]">
                   {isPhone || showPlainPassword ? value : '•'.repeat(value.length)}
                 </span>
               ) : (
-                <span className="text-sm font-medium text-[#94A3B8]">
+                <span className="text-sm font-medium text-white/60">
                   {isPhone ? 'Enter phone digits (0–9)...' : 'Enter PIN / password digits...'}
                 </span>
               )}
@@ -143,7 +143,7 @@ function SharedNumericPad({
               <button
                 type="button"
                 onClick={handlePaste}
-                className="w-8 h-8 rounded-lg bg-white hover:bg-[#EEF5FF] border border-[#E2E8F0] text-[#0B4F9C] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-white/12 hover:bg-white/22 border border-white/20 text-sky-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 title="Paste numeric digits"
               >
                 <ClipboardPaste size={14} />
@@ -153,7 +153,7 @@ function SharedNumericPad({
                 <button
                   type="button"
                   onClick={onSaveAccount}
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-[#ECFDF5] border border-[#E2E8F0] text-[#047857] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/35 text-emerald-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                   title="Save Credentials"
                 >
                   <Save size={14} />
@@ -164,7 +164,7 @@ function SharedNumericPad({
                 <button
                   type="button"
                   onClick={() => setShowPlainPassword((prev) => !prev)}
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-white/12 hover:bg-white/22 border border-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                   title={showPlainPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPlainPassword ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -183,7 +183,7 @@ function SharedNumericPad({
                     if (onSelectAccount) onSelectAccount(acc);
                     else onChange(isPhone ? acc.whatsapp : acc.password);
                   }}
-                  className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#0B4F9C] cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] shrink-0 transition-colors"
+                  className="flex items-center gap-1.5 bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/22 hover:border-sky-300/65 cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white shrink-0 transition-colors"
                 >
                   <span className="font-mono tabular-nums">{acc.whatsapp}</span>
                   <button
@@ -192,7 +192,7 @@ function SharedNumericPad({
                       e.stopPropagation();
                       onDeleteSavedAccount(acc.whatsapp, e);
                     }}
-                    className="text-[#94A3B8] hover:text-[#DC2626] p-0.5"
+                    className="text-white/60 hover:text-rose-300 p-0.5 cursor-pointer"
                     aria-label="Remove saved account"
                   >
                     <X size={11} />
@@ -202,8 +202,8 @@ function SharedNumericPad({
             </div>
           )}
 
-          {/* Tactile Key Well (Strictly 1–0 Digits) */}
-          <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-2xl p-2.5">
+          {/* Frosted Glass Key Well (Strictly 1–0 Digits) */}
+          <div className="bg-white/[0.06] backdrop-blur-md border border-white/15 rounded-2xl p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
             <div className="grid grid-cols-3 gap-2">
               {NUMERIC_KEYS.map((key) => {
                 if (key === 'clear') {
@@ -212,7 +212,7 @@ function SharedNumericPad({
                       key="clear"
                       type="button"
                       onClick={handleClear}
-                      className="h-12 sm:h-[52px] rounded-xl bg-white hover:bg-[#FEF2F2] text-[#DC2626] font-bold text-[11px] uppercase tracking-wider border border-[#E2E8F0] hover:border-[#FECACA] shadow-[0_2px_0_#CBD5E1] active:translate-y-[1px] active:shadow-none transition-all duration-100 flex items-center justify-center cursor-pointer"
+                      className="h-12 sm:h-[50px] rounded-xl bg-rose-500/20 hover:bg-rose-500/32 active:bg-rose-500/45 text-rose-200 hover:text-white font-bold text-[11px] uppercase tracking-wider border border-rose-300/35 shadow-[0_4px_12px_rgba(2,6,23,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] active:scale-[0.96] transition-all duration-100 flex items-center justify-center cursor-pointer"
                     >
                       Clear
                     </button>
@@ -226,7 +226,7 @@ function SharedNumericPad({
                       type="button"
                       onClick={handleBackspace}
                       aria-label="Delete"
-                      className="h-12 sm:h-[52px] rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0] shadow-[0_2px_0_#CBD5E1] active:translate-y-[1px] active:shadow-none transition-all duration-100 flex items-center justify-center cursor-pointer"
+                      className="h-12 sm:h-[50px] rounded-xl bg-white/12 hover:bg-white/22 active:bg-white/30 text-white/90 hover:text-white border border-white/22 shadow-[0_4px_12px_rgba(2,6,23,0.22),inset_0_1px_0_rgba(255,255,255,0.22)] active:scale-[0.96] transition-all duration-100 flex items-center justify-center cursor-pointer"
                     >
                       <Delete size={20} strokeWidth={1.85} />
                     </button>
@@ -238,9 +238,9 @@ function SharedNumericPad({
                     key={key}
                     type="button"
                     onClick={() => handleDigit(key)}
-                    className="h-12 sm:h-[52px] rounded-xl bg-white hover:bg-[#EEF5FF] active:bg-[#0B4F9C] text-[#0F172A] hover:text-[#0B4F9C] active:text-white border border-[#E2E8F0] hover:border-[#93C5FD] shadow-[0_2px_0_#CBD5E1] active:translate-y-[1px] active:shadow-none transition-all duration-100 flex items-center justify-center cursor-pointer"
+                    className="h-12 sm:h-[50px] rounded-xl bg-white/14 hover:bg-white/24 active:bg-[#0B4F9C]/85 text-white border border-white/25 hover:border-sky-300/60 shadow-[0_4px_14px_rgba(2,6,23,0.25),inset_0_1px_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-all duration-100 flex items-center justify-center cursor-pointer"
                   >
-                    <span className="text-[22px] font-bold font-mono tabular-nums leading-none">
+                    <span className="text-[22px] font-bold font-mono tabular-nums leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]">
                       {key}
                     </span>
                   </button>
@@ -253,7 +253,7 @@ function SharedNumericPad({
           <button
             type="button"
             onClick={onClose}
-            className="w-full h-11 mt-3 bg-[#0B4F9C] hover:bg-[#094182] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all duration-150 cursor-pointer"
+            className="w-full h-11 mt-3 bg-[#0B4F9C]/85 hover:bg-[#0D5BB5] backdrop-blur-md text-white font-bold text-sm rounded-xl border border-white/30 flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(11,79,156,0.45),inset_0_1px_0_rgba(255,255,255,0.25)] active:scale-[0.99] transition-all duration-150 cursor-pointer"
           >
             <Check size={16} strokeWidth={2.5} />
             <span>Done</span>

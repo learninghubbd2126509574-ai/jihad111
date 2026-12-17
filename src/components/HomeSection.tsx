@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
-  ChevronLeft,
   Crown,
   Trophy,
   GraduationCap,
@@ -9,20 +8,12 @@ import {
   CheckCircle2,
   BarChart3,
   ArrowRight,
-  BookOpen,
   Gift,
   X,
 } from 'lucide-react';
 import CartoonAvatar from './CartoonAvatar';
 import { Config, Member, Result, UserRegistration } from '../types';
 import { formatMemberName, normalizeName } from '../utils/helpers';
-
-import bannerTeamwork from '../assets/images/unity_banner_teamwork_1795424636443.jpg';
-import bannerElearning from '../assets/images/unity_banner_elearning_1795424635783.jpg';
-import bannerLeadership from '../assets/images/unity_banner_leadership_1795424635763.jpg';
-import bannerSuccess from '../assets/images/unity_banner_success_1795424637056.jpg';
-import bannerMentorship from '../assets/images/unity_banner_mentorship_1795425885667.jpg';
-import bannerCommunity from '../assets/images/unity_banner_community_1795425884718.jpg';
 
 export interface RankedDisplayMember {
   id: string;
@@ -56,61 +47,6 @@ interface HomeSectionProps {
   onOpenOverallStats: () => void;
 }
 
-interface BannerSlide {
-  id: string;
-  src: string;
-  alt: string;
-  title: string;
-  subtitle: string;
-}
-
-const HERO_SLIDES: BannerSlide[] = [
-  {
-    id: 'teamwork',
-    src: bannerTeamwork,
-    alt: 'Unity Earning E-Learning Platform Teamwork and Growth',
-    title: 'Unity Earning',
-    subtitle: 'E-Learning Platform · Teamwork & Growth',
-  },
-  {
-    id: 'elearning',
-    src: bannerElearning,
-    alt: 'Unity Earning E-Learning Platform Learn and Lead Together',
-    title: 'Unity Earning',
-    subtitle: 'E-Learning Platform · Learn & Lead Together',
-  },
-  {
-    id: 'leadership',
-    src: bannerLeadership,
-    alt: 'Unity Earning Teamwork Mentorship and Performance',
-    title: 'Unity Earning',
-    subtitle: 'Teamwork · Mentorship · Performance',
-  },
-  {
-    id: 'success',
-    src: bannerSuccess,
-    alt: 'Unity Earning Smart E-Learning and Daily Results',
-    title: 'Unity Earning',
-    subtitle: 'Smart E-Learning & Daily Results',
-  },
-  {
-    id: 'mentorship',
-    src: bannerMentorship,
-    alt: 'Unity Earning Digital Mentorship and Skill Tracking',
-    title: 'Unity Earning',
-    subtitle: 'E-Learning & Mentorship Excellence',
-  },
-  {
-    id: 'community',
-    src: bannerCommunity,
-    alt: 'Unity Earning Collaborative Learning Community',
-    title: 'Unity Earning',
-    subtitle: 'Learn · Lead · Grow Together',
-  },
-];
-
-// Extra slide appended for seamless 2-up wrap on desktop
-const DESKTOP_SLIDES = [...HERO_SLIDES, HERO_SLIDES[0]];
 
 const EliteLeaderEmblem: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
@@ -196,18 +132,19 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
   onOpenTrainerRanking,
   onOpenOverallStats,
 }) => {
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [giftDismissed, setGiftDismissed] = useState(false);
 
   useEffect(() => {
-    if (isPaused) return;
-    const timer = window.setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [isPaused]);
+    const video = heroVideoRef.current;
+    if (!video) return;
+    video.defaultMuted = true;
+    video.muted = true;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  }, []);
 
   const findAvatar = (name: string) => {
     const clean = normalizeName(name);
@@ -267,131 +204,41 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 animate-fade-in">
-      {/* Slim Auto-Scrolling 3-Second Work & E-Learning Hero Carousel */}
+      {/* Continuous 20s Corporate Showcase Video Loop */}
       <section
-        aria-label="Unity Earning E-Learning Showcase"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
-        className="relative w-full rounded-2xl overflow-hidden bg-white border border-[#D6E6FF] shadow-[0_4px_16px_rgba(11,79,156,0.08)] group"
+        aria-label="Unity Earning Corporate Video Showcase"
+        className="relative w-full h-[144px] sm:h-[172px] md:h-[192px] lg:h-[212px] rounded-2xl overflow-hidden bg-[#07162E] border-[3px] border-[#0B4F9C]/40 dark:border-sky-400/45 ring-1 ring-[#0B4F9C]/15 dark:ring-sky-300/20 shadow-[0_8px_24px_rgba(11,79,156,0.14)]"
       >
-        {/* Mobile: 1 slim banner at a time */}
+        <img
+          src="/assets/home-banner-poster.jpg"
+          alt="Unity Earning corporate team showcase"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-[center_36%] select-none pointer-events-none"
+          draggable={false}
+        />
+        <video
+          ref={heroVideoRef}
+          src="/assets/home-banner-loop.mp4"
+          poster="/assets/home-banner-poster.jpg"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-label="Corporate employees working in office continuous showcase"
+          onCanPlay={(e) => {
+            const vid = e.currentTarget;
+            vid.muted = true;
+            if (vid.paused) {
+              vid.play().catch(() => {});
+            }
+          }}
+          className="relative z-10 w-full h-full object-cover object-[center_36%] select-none pointer-events-none"
+        />
         <div
-          className="flex md:hidden transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
-          style={{ transform: `translate3d(-${activeSlide * 100}%, 0, 0)` }}
-        >
-          {HERO_SLIDES.map((slide) => (
-            <div
-              key={slide.id}
-              className="w-full shrink-0 h-[116px] sm:h-[144px] relative bg-gradient-to-r from-[#EEF5FF] via-[#F8FBFF] to-[#E6F0FF]"
-            >
-              {!failedImages[slide.id] ? (
-                <img
-                  src={slide.src}
-                  alt={slide.alt}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [slide.id]: true }))
-                  }
-                  className="w-full h-full object-cover object-center select-none"
-                  draggable={false}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-between px-5 bg-gradient-to-br from-[#EEF5FF] via-white to-[#ECFDF5]">
-                  <div>
-                    <div className="text-lg font-extrabold text-[#0F172A] tracking-tight">
-                      {slide.title}
-                    </div>
-                    <div className="text-[11px] font-medium text-[#475569]">
-                      {slide.subtitle}
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-xl bg-[#0B4F9C]/10 text-[#0B4F9C] flex items-center justify-center shrink-0">
-                    <BookOpen size={22} />
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Desktop (md+): Slim 2-up horizontal scrolling track */}
-        <div
-          className="hidden md:flex transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
-          style={{ transform: `translate3d(-${activeSlide * 50}%, 0, 0)` }}
-        >
-          {DESKTOP_SLIDES.map((slide, idx) => (
-            <div
-              key={`${slide.id}-${idx}`}
-              className="w-1/2 shrink-0 h-[168px] lg:h-[184px] relative bg-gradient-to-r from-[#EEF5FF] via-[#F8FBFF] to-[#E6F0FF] border-r border-[#E2E8F0]/70 last:border-r-0"
-            >
-              {!failedImages[slide.id] ? (
-                <img
-                  src={slide.src}
-                  alt={slide.alt}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [slide.id]: true }))
-                  }
-                  className="w-full h-full object-cover object-center select-none"
-                  draggable={false}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-between px-6 bg-gradient-to-br from-[#EEF5FF] via-white to-[#ECFDF5]">
-                  <div>
-                    <div className="text-xl font-extrabold text-[#0F172A] tracking-tight">
-                      {slide.title}
-                    </div>
-                    <div className="text-xs font-medium text-[#475569]">
-                      {slide.subtitle}
-                    </div>
-                  </div>
-                  <div className="w-12 h-12 rounded-xl bg-[#0B4F9C]/10 text-[#0B4F9C] flex items-center justify-center shrink-0">
-                    <BookOpen size={24} />
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Left / Right Subtle Navigation Arrows */}
-        <button
-          type="button"
-          onClick={() =>
-            setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-          }
-          aria-label="Previous slide"
-          className="hidden sm:flex absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 hover:bg-white text-[#0F172A] border border-[#E2E8F0] shadow-sm items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-          aria-label="Next slide"
-          className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 hover:bg-white text-[#0F172A] border border-[#E2E8F0] shadow-sm items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-        >
-          <ChevronRight size={16} />
-        </button>
-
-        {/* Bottom Compact Slide Indicator Dots */}
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/80 backdrop-blur-xs border border-[#E2E8F0]/80 shadow-2xs">
-          {HERO_SLIDES.map((slide, idx) => (
-            <button
-              key={slide.id}
-              type="button"
-              onClick={() => setActiveSlide(idx)}
-              aria-label={`View slide ${idx + 1}: ${slide.subtitle}`}
-              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                activeSlide === idx
-                  ? 'w-4 bg-[#0B4F9C]'
-                  : 'w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
-              }`}
-            />
-          ))}
-        </div>
+          aria-hidden="true"
+          className="absolute inset-0 z-20 rounded-[13px] ring-1 ring-inset ring-white/45 bg-gradient-to-t from-slate-950/15 via-transparent to-transparent pointer-events-none"
+        />
       </section>
 
       <section className="space-y-3.5 sm:space-y-4">

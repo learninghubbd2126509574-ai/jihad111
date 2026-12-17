@@ -220,6 +220,62 @@
   animation: shakeX 0.35s ease;
 }
 
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+@keyframes progressFill {
+  0% {
+    transform: scaleX(0.06);
+  }
+  65% {
+    transform: scaleX(0.78);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-orbit {
+  animation: orbitSpin 0.85s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbitSpinReverse 1.2s linear infinite;
+}
+
+.animate-shimmer-sweep {
+  animation: shimmerSweep 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-login-progress {
+  transform-origin: left center;
+  animation: progressFill 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

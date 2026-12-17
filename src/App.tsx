@@ -4764,58 +4764,98 @@ export default function App() {
 
   if (!isAuthReady || !isConfigReady) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-[#0F172A] select-none">
-        <div className="relative w-24 h-24 flex items-center justify-center mb-6">
-          {/* Clean circular progress track & smooth rotating arc */}
+      <div
+        className={`min-h-screen flex flex-col items-center justify-center p-6 select-none transition-colors ${
+          isDarkMode ? 'bg-[#070D18] text-slate-100' : 'bg-[#F4F6F9] text-[#0F172A]'
+        }`}
+      >
+        <div className="relative w-24 h-24 flex items-center justify-center mb-5">
+          {/* Outer Precision Orbital Arc */}
           <svg
             viewBox="0 0 96 96"
-            className="absolute inset-0 w-full h-full animate-spin"
-            style={{ animationDuration: '1s' }}
+            className="absolute inset-0 w-full h-full animate-orbit"
             aria-hidden="true"
           >
             <circle
               cx="48"
               cy="48"
-              r="45"
+              r="44"
               fill="none"
-              stroke="#E2E8F0"
-              strokeWidth="3"
+              stroke={isDarkMode ? '#1E293B' : '#E2E8F0'}
+              strokeWidth="2.5"
             />
             <circle
               cx="48"
               cy="48"
-              r="45"
+              r="44"
               fill="none"
               stroke="#0B4F9C"
-              strokeWidth="3.5"
+              strokeWidth="3.2"
               strokeLinecap="round"
-              strokeDasharray="72 212"
+              strokeDasharray="68 210"
             />
           </svg>
 
-          {/* Circular center logo matched snugly to the inner ring */}
-          <div className="relative w-[84px] h-[84px] rounded-full bg-white flex items-center justify-center overflow-hidden">
+          {/* Inner Counter-Rotating Accent Arc */}
+          <svg
+            viewBox="0 0 96 96"
+            className="absolute inset-0 w-full h-full animate-orbit-reverse"
+            aria-hidden="true"
+          >
+            <circle
+              cx="48"
+              cy="48"
+              r="38"
+              fill="none"
+              stroke="#38BDF8"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray="36 205"
+              opacity="0.85"
+            />
+          </svg>
+
+          {/* Seamless Edge-to-Edge Circular Emblem */}
+          <div
+            className={`relative w-[68px] h-[68px] rounded-full flex items-center justify-center overflow-hidden shadow-md ${
+              isDarkMode ? 'bg-slate-900 ring-1 ring-white/15' : 'bg-white ring-1 ring-slate-200/80'
+            }`}
+          >
             {config.customLogo ? (
               <img
                 src={config.customLogo}
                 alt="Unity Earning"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover scale-[1.06]"
               />
             ) : (
-              <span className="font-extrabold text-2xl tracking-tight text-[#0B4F9C] font-mono">
+              <span className="font-extrabold text-xl tracking-tight text-[#0B4F9C] dark:text-sky-400 font-mono">
                 UE
               </span>
             )}
           </div>
         </div>
 
-        <div className="text-center space-y-1.5">
-          <h2 className="text-xl font-extrabold tracking-tight text-[#0F172A]">
-            Unity <span className="text-[#0B4F9C]">Earning</span>
+        <div className="text-center space-y-2.5 w-full max-w-[220px]">
+          <h2 className="text-lg font-extrabold tracking-tight">
+            Unity <span className="text-[#0B4F9C] dark:text-sky-400">Earning</span>
           </h2>
-          <p className="text-xs text-[#64748B] font-medium tracking-wide">
-            Loading portal...
+
+          {/* Smooth Shimmer Progress Track */}
+          <div
+            className={`w-full h-1 rounded-full overflow-hidden ${
+              isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
+            }`}
+          >
+            <div className="w-2/5 h-full rounded-full bg-gradient-to-r from-[#0B4F9C] via-[#38BDF8] to-[#0B4F9C] animate-shimmer-sweep" />
+          </div>
+
+          <p
+            className={`text-[11px] font-medium tracking-wide ${
+              isDarkMode ? 'text-slate-400' : 'text-[#64748B]'
+            }`}
+          >
+            Loading workspace...
           </p>
         </div>
       </div>
