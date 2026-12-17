@@ -1167,13 +1167,13 @@ export default function App() {
 
   // Auto-dismiss top announcement popup after 3 seconds once visible inside dashboard
   useEffect(() => {
-    if ((isAdmin || authenticatedUser) && config.announcementActive && config.announcement && !announcementDismissed) {
+    if (config.announcementActive && config.announcement && !announcementDismissed) {
       const timer = window.setTimeout(() => {
         setAnnouncementDismissed(true);
       }, 3000);
       return () => window.clearTimeout(timer);
     }
-  }, [isAdmin, authenticatedUser, config.announcementActive, config.announcement, announcementDismissed]);
+  }, [config.announcementActive, config.announcement, announcementDismissed]);
 
   // Auto-rollover right after 12:00 AM midnight so missed-day fines update automatically
   useEffect(() => {
