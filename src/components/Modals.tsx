@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   CheckCircle2,
@@ -2558,59 +2558,81 @@ export const NoticeModal = ({
 }: {
   text?: string;
   onClose: () => void;
-}) => (
-  <div
-    className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
-    onClick={onClose}
-  >
+}) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
     <div
-      onClick={(e) => e.stopPropagation()}
-      className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/50 rounded-3xl max-w-lg w-full shadow-[0_20px_50px_rgba(245,158,11,0.18)] overflow-hidden animate-slide-up"
+      className="fixed inset-0 z-[1200] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reward-modal-title"
     >
-      {/* Festive Header Banner */}
-      <div className="relative bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-6 py-5 text-white flex items-center justify-between">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="flex items-center gap-3.5 relative z-10">
-          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-inner">
-            <Gift size={24} className="animate-bounce" />
-          </div>
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-bold tracking-wider uppercase mb-1">
-              <Sparkles size={11} /> Exclusive Reward
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/50 rounded-3xl max-w-md w-full shadow-[0_24px_64px_rgba(245,158,11,0.22)] overflow-hidden animate-slide-up flex flex-col"
+      >
+        {/* Festive Header Banner */}
+        <div className="relative bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-6 py-5 text-white shrink-0">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+          <div className="flex items-center justify-between gap-3 relative z-10">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-inner shrink-0">
+                <Gift size={24} className="animate-bounce" />
+              </div>
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-extrabold tracking-wider uppercase mb-1 text-amber-100">
+                  <Sparkles size={11} /> Exclusive Reward
+                </div>
+                <h3
+                  id="reward-modal-title"
+                  className="text-base sm:text-lg font-extrabold tracking-tight text-white truncate drop-shadow-xs"
+                >
+                  Special Offer &amp; Notice
+                </h3>
+              </div>
             </div>
-            <h3 className="text-lg font-extrabold tracking-tight text-white drop-shadow-sm">Special Offer &amp; Notice</h3>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="min-w-[40px] min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <X size={18} />
+            </button>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="relative z-10 p-2 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <X size={20} />
-        </button>
-      </div>
 
-      {/* Body Content */}
-      <div className="p-6 space-y-5">
-        <div className="relative p-5 rounded-2xl bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-amber-100/50 dark:from-amber-950/30 dark:to-amber-900/10 border border-amber-200/80 dark:border-amber-800/40 text-slate-800 dark:text-slate-200 text-sm leading-relaxed whitespace-pre-wrap max-h-[60vh] overflow-y-auto custom-scrollbar shadow-inner">
-          <div className="absolute top-3 right-3 text-amber-400/40 dark:text-amber-500/20 pointer-events-none">
-            <Sparkles size={40} />
+        {/* Body Content */}
+        <div className="p-5 sm:p-6 space-y-4">
+          <div className="relative p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-50/70 via-orange-50/30 to-amber-100/40 dark:from-amber-950/35 dark:to-slate-900 border border-amber-200/90 dark:border-amber-900/50 text-[#0F172A] dark:text-slate-100 text-sm leading-relaxed whitespace-pre-wrap max-h-[55vh] overflow-y-auto custom-scrollbar shadow-inner">
+            <div className="absolute top-3 right-3 text-amber-400/30 dark:text-amber-500/20 pointer-events-none">
+              <Sparkles size={36} />
+            </div>
+            {text?.trim() ||
+              '🎉 Welcome to Unity Earning! Keep working hard, submit your daily results on time, and unlock exclusive bonuses and rewards.'}
           </div>
-          {text?.trim() || 'No special offers or notices at the moment. Stay active and keep growing with Unity Earning!'}
-        </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-[0.98] cursor-pointer"
-        >
-          Got It, Thanks!
-        </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs sm:text-sm font-extrabold tracking-wide uppercase shadow-[0_6px_20px_rgba(245,158,11,0.32)] transition-all active:scale-[0.99] cursor-pointer"
+          >
+            Got It, Thanks!
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const CounsellingScheduleModal = ({
   config,
