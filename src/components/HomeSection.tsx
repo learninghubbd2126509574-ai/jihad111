@@ -577,58 +577,130 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
               <X size={9} strokeWidth={2.75} />
             </button>
 
-            {/* Pure Gift Box Shape (No Outer Box or Border) */}
+            {/* Pure 3D Isometric Gift Box Shape (No Outer Box or Border) */}
             <button
               type="button"
               onClick={onOpenNotice}
               aria-label="Open Offer Gift Box"
               title="View Offer"
-              className="w-10 h-10 bg-transparent border-0 p-0 flex items-center justify-center active:scale-90 transition-transform cursor-pointer focus-visible:outline-none"
+              className="w-11 h-11 bg-transparent border-0 p-0 flex items-center justify-center active:scale-90 transition-transform cursor-pointer focus-visible:outline-none"
             >
               <svg
-                viewBox="0 0 40 40"
+                viewBox="0 0 64 64"
                 fill="none"
                 aria-hidden="true"
-                className="w-9 h-9 animate-gift-wiggle drop-shadow-[0_4px_10px_rgba(15,23,42,0.28)] group-hover:scale-110 transition-transform"
+                className="w-10 h-10 animate-gift-wiggle drop-shadow-[0_6px_12px_rgba(159,18,57,0.34)] group-hover:scale-110 transition-transform"
               >
                 <defs>
-                  <linearGradient id="giftBodyGrad" x1="8" y1="18" x2="32" y2="36" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FB7185" />
+                  {/* 3D Box Faces */}
+                  <linearGradient id="gift3dLeft" x1="12" y1="24" x2="32" y2="57" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FF5E7E" />
                     <stop offset="55%" stopColor="#E11D48" />
                     <stop offset="100%" stopColor="#BE123C" />
                   </linearGradient>
-                  <linearGradient id="giftLidGrad" x1="6" y1="12" x2="34" y2="19" gradientUnits="userSpaceOnUse">
+                  <linearGradient id="gift3dRight" x1="32" y1="24" x2="52" y2="57" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#BE123C" />
+                    <stop offset="60%" stopColor="#9F1239" />
+                    <stop offset="100%" stopColor="#7F1D1D" />
+                  </linearGradient>
+                  {/* 3D Lid Faces */}
+                  <linearGradient id="gift3dLidTop" x1="12" y1="14" x2="52" y2="31" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#FDA4AF" />
-                    <stop offset="50%" stopColor="#F43F5E" />
+                    <stop offset="50%" stopColor="#FB7185" />
+                    <stop offset="100%" stopColor="#F43F5E" />
+                  </linearGradient>
+                  <linearGradient id="gift3dLidLeft" x1="9" y1="23" x2="32" y2="37" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FB7185" />
                     <stop offset="100%" stopColor="#E11D48" />
                   </linearGradient>
-                  <linearGradient id="giftRibbonGrad" x1="16" y1="6" x2="24" y2="36" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FEF08A" />
-                    <stop offset="55%" stopColor="#FACC15" />
+                  <linearGradient id="gift3dLidRight" x1="32" y1="23" x2="55" y2="37" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#E11D48" />
+                    <stop offset="100%" stopColor="#9F1239" />
+                  </linearGradient>
+                  {/* 3D Gold Satin Ribbons */}
+                  <linearGradient id="ribbon3dBright" x1="18" y1="14" x2="45" y2="54" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FEF9C3" />
+                    <stop offset="45%" stopColor="#FACC15" />
+                    <stop offset="100%" stopColor="#EAB308" />
+                  </linearGradient>
+                  <linearGradient id="ribbon3dShade" x1="36" y1="24" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#B45309" />
+                  </linearGradient>
+                  <linearGradient id="bow3dGold" x1="18" y1="10" x2="46" y2="24" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FEF9C3" />
+                    <stop offset="45%" stopColor="#FDE047" />
                     <stop offset="100%" stopColor="#D97706" />
                   </linearGradient>
                 </defs>
-                {/* Bow Left & Right Loops */}
+
+                {/* Soft Ground Contact Shadow */}
+                <ellipse cx="32" cy="57.5" rx="18" ry="3.2" fill="#0F172A" fillOpacity="0.18" />
+
+                {/* 3D Box Lower Body (Left Lit & Right Shaded) */}
+                <path d="M12 25.5L32 34V56.5L12 48V25.5Z" fill="url(#gift3dLeft)" />
+                <path d="M32 34L52 25.5V48L32 56.5V34Z" fill="url(#gift3dRight)" />
+
+                {/* Body Vertical Wraparound Gold Ribbons */}
+                <path d="M19.5 28.7L24.1 30.65V53.15L19.5 51.2V28.7Z" fill="url(#ribbon3dBright)" />
+                <path d="M39.9 30.65L44.5 28.7V51.2L39.9 53.15V30.65Z" fill="url(#ribbon3dShade)" />
+
+                {/* Cast Shadow Under Overhanging 3D Lid */}
+                <path d="M12 25.5L32 34L52 25.5V29.2L32 37.7L12 29.2V25.5Z" fill="#4C0519" fillOpacity="0.32" />
+
+                {/* 3D Overhanging Lid Sides */}
+                <path d="M9.5 22.8L32 32.1V37.4L9.5 28.1V22.8Z" fill="url(#gift3dLidLeft)" />
+                <path d="M32 32.1L54.5 22.8V28.1L32 37.4V32.1Z" fill="url(#gift3dLidRight)" />
+
+                {/* 3D Lid Top Diamond */}
                 <path
-                  d="M20 12.2C17.2 7.5 11.4 7.6 11.6 11.1C11.8 13.7 16.3 13.4 20 12.2Z"
-                  fill="url(#giftRibbonGrad)"
+                  d="M32 13.5L54.5 22.8L32 32.1L9.5 22.8L32 13.5Z"
+                  fill="url(#gift3dLidTop)"
+                  stroke="#FFE4E6"
+                  strokeWidth="0.6"
+                />
+
+                {/* Cross Ribbons Across 3D Lid Top & Rim */}
+                <path d="M18.3 19.15L22.9 17.25L45.7 26.45L41.1 28.35L18.3 19.15Z" fill="url(#ribbon3dBright)" />
+                <path d="M41.1 28.35L45.7 26.45V31.75L41.1 33.65V28.35Z" fill="url(#ribbon3dShade)" />
+
+                <path d="M41.1 17.25L45.7 19.15L22.9 28.35L18.3 26.45L41.1 17.25Z" fill="url(#ribbon3dBright)" />
+                <path d="M18.3 26.45L22.9 28.35V33.65L18.3 31.75V26.45Z" fill="url(#ribbon3dBright)" />
+
+                {/* Center Lid Specular Edge */}
+                <path d="M9.5 22.8L32 32.1L54.5 22.8" stroke="#FFF1F2" strokeOpacity="0.55" strokeWidth="0.7" />
+
+                {/* 3D Sculpted Bow Inner Depth Folds */}
+                <path
+                  d="M31.6 21.6C27.5 16.2 21 16.8 22.2 20.6C23 23 28 22.8 31.6 21.6Z"
+                  fill="#B45309"
                 />
                 <path
-                  d="M20 12.2C22.8 7.5 28.6 7.6 28.4 11.1C28.2 13.7 23.7 13.4 20 12.2Z"
-                  fill="url(#giftRibbonGrad)"
+                  d="M32.4 21.6C36.5 16.2 43 16.8 41.8 20.6C41 23 36 22.8 32.4 21.6Z"
+                  fill="#B45309"
                 />
-                {/* Box Body */}
-                <rect x="7.5" y="18.2" width="25" height="16.8" rx="3" fill="url(#giftBodyGrad)" />
-                {/* Lid Shadow */}
-                <rect x="7.5" y="18.2" width="25" height="2.4" fill="#9F1239" fillOpacity="0.28" />
-                {/* Box Lid */}
-                <rect x="5.5" y="12.2" width="29" height="6.6" rx="2.2" fill="url(#giftLidGrad)" />
-                {/* Vertical Gold Ribbon */}
-                <rect x="17.6" y="12.2" width="4.8" height="22.8" rx="0.8" fill="url(#giftRibbonGrad)" />
-                {/* Horizontal Gold Ribbon Accent on Body */}
-                <rect x="7.5" y="25.2" width="25" height="3.2" fill="url(#giftRibbonGrad)" fillOpacity="0.92" />
-                {/* Center Ribbon Knot */}
-                <circle cx="20" cy="12" r="2.2" fill="#FEF08A" />
+
+                {/* 3D Volumetric Bow Loops */}
+                <path
+                  d="M31.4 21.5C25.2 12.2 15.2 14.2 17.4 19.8C19 23.8 26.4 23.3 31.4 21.5Z"
+                  fill="url(#bow3dGold)"
+                  stroke="#FEF9C3"
+                  strokeWidth="0.55"
+                />
+                <path
+                  d="M32.6 21.5C38.8 12.2 48.8 14.2 46.6 19.8C45 23.8 37.6 23.3 32.6 21.5Z"
+                  fill="url(#bow3dGold)"
+                  stroke="#FEF9C3"
+                  strokeWidth="0.55"
+                />
+
+                {/* 3D Bow Ribbon Tails */}
+                <path d="M30.5 22.8L25.8 27.6L28.5 28L31.8 23.3Z" fill="#F59E0B" />
+                <path d="M33.5 22.8L38.2 27.6L35.5 28L32.2 23.3Z" fill="#D97706" />
+
+                {/* 3D Bow Center Knot & Glossy Highlight */}
+                <ellipse cx="32" cy="21.5" rx="3.4" ry="2.5" fill="url(#bow3dGold)" stroke="#FEF9C3" strokeWidth="0.55" />
+                <circle cx="31.1" cy="20.7" r="0.9" fill="#FFFFFF" fillOpacity="0.8" />
               </svg>
             </button>
           </div>
