@@ -290,81 +290,53 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
           ))}
         </div>
 
-        {/* Elite Team Leader & Elite Team Trainer (Crisp Editorial Spotlight Cards) */}
+        {/* Elite Team Leader & Elite Team Trainer (Balanced Spotlight Bars with Crisp Gradient Borders) */}
         {(eliteLeader || eliteTrainer) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {eliteLeader && (
               <button
                 type="button"
                 onClick={() => setSelectedProfile({ member: eliteLeader, rank: 1 })}
-                className="group text-left w-full rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-[#C7DCFF] dark:border-blue-800/60 hover:border-[#0B4F9C]/55 shadow-[0_6px_20px_rgba(11,79,156,0.08)] hover:shadow-[0_10px_28px_rgba(11,79,156,0.14)] transition-all cursor-pointer"
+                className="group relative text-left w-full rounded-2xl p-[2px] bg-gradient-to-r from-[#FBBF24] via-[#60A5FA] to-[#38BDF8] shadow-[0_8px_20px_rgba(11,79,156,0.22)] hover:shadow-[0_10px_26px_rgba(11,79,156,0.32)] transition-all cursor-pointer"
               >
-                <div className="px-4 py-2.5 bg-gradient-to-r from-[#EEF5FF] via-[#F7FAFF] to-[#FFFBEB] dark:from-blue-950/60 dark:to-slate-900 border-b border-[#DCE9FF] dark:border-slate-800 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <EliteLeaderEmblem className="w-4.5 h-4.5 shrink-0" />
-                    <span className="text-[11px] font-extrabold text-[#0B4F9C] dark:text-blue-300 uppercase tracking-wider truncate">
-                      Elite Team Leader
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold">
-                    {topOverall?.id === eliteLeader.id ? (
-                      <span className="text-[#B45309] dark:text-amber-300 whitespace-nowrap">
-                        ★ #1 Overall
-                      </span>
-                    ) : (
-                      <span className="text-[#0B4F9C]/80 dark:text-blue-300 whitespace-nowrap">
-                        Profile
-                      </span>
-                    )}
-                    <ChevronRight
-                      size={13}
-                      className="text-[#0B4F9C]/70 group-hover:translate-x-0.5 transition-transform"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-3.5 sm:p-4 flex items-center gap-3.5">
-                  <div className="relative shrink-0">
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full p-[2px] bg-gradient-to-br from-[#F59E0B] via-[#FCD34D] to-[#0B4F9C] shadow-xs">
-                      <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-white dark:ring-slate-900">
+                <div className="w-full rounded-[14px] px-3.5 py-2.5 sm:px-4 sm:py-3 bg-gradient-to-r from-[#072B66] via-[#0B4F9C] to-[#1D6CE0] text-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full p-[2px] bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#D97706] shrink-0 shadow-xs">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-white">
                         <CartoonAvatar src={findAvatar(eliteLeader.name)} name={eliteLeader.name} />
                       </div>
                     </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <EliteLeaderEmblem className="w-4 h-4 shrink-0" />
+                        <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-amber-200 truncate">
+                          Elite Team Leader
+                          {topOverall?.id === eliteLeader.id ? ' · #1' : ''}
+                        </span>
+                      </div>
+                      <div className="text-sm sm:text-[15px] font-extrabold text-white truncate leading-snug mt-0.5">
+                        {formatMemberName(eliteLeader.name, 'leader')}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-slate-100 truncate">
-                      {formatMemberName(eliteLeader.name, 'leader')}
-                    </div>
-
-                    <div className="mt-2 grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0]/80 dark:border-slate-800 rounded-xl py-1.5 px-1">
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Total
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0B4F9C] dark:text-blue-300">
-                          {eliteLeader.score || 0}
-                        </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right leading-snug">
+                      <div className="text-sm sm:text-[15px] font-extrabold font-mono tabular-nums text-white">
+                        {eliteLeader.score || 0} Total
                       </div>
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Today
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#047857] dark:text-emerald-400">
-                          +{eliteLeader.result?.convert || 0}
-                        </span>
-                      </div>
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Leads
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0F172A] dark:text-slate-200">
-                          {eliteLeader.result?.submitted
-                            ? (eliteLeader.result.lead || 0) + (eliteLeader.result.personalLead || 0)
-                            : eliteLeader.leads ?? 0}
-                        </span>
+                      <div className="text-[10px] sm:text-[11px] font-semibold font-mono tabular-nums text-sky-100/95">
+                        +{eliteLeader.result?.convert || 0} Today ·{' '}
+                        {eliteLeader.result?.submitted
+                          ? (eliteLeader.result.lead || 0) + (eliteLeader.result.personalLead || 0)
+                          : eliteLeader.leads ?? 0}{' '}
+                        Leads
                       </div>
                     </div>
+                    <ChevronRight
+                      size={16}
+                      className="text-amber-200/90 group-hover:translate-x-0.5 transition-transform shrink-0"
+                    />
                   </div>
                 </div>
               </button>
@@ -374,74 +346,46 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedProfile({ member: eliteTrainer, rank: 1 })}
-                className="group text-left w-full rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-[#B6EBCD] dark:border-emerald-800/60 hover:border-[#047857]/55 shadow-[0_6px_20px_rgba(4,120,87,0.08)] hover:shadow-[0_10px_28px_rgba(4,120,87,0.14)] transition-all cursor-pointer"
+                className="group relative text-left w-full rounded-2xl p-[2px] bg-gradient-to-r from-[#FBBF24] via-[#34D399] to-[#2DD4BF] shadow-[0_8px_20px_rgba(4,120,87,0.22)] hover:shadow-[0_10px_26px_rgba(4,120,87,0.32)] transition-all cursor-pointer"
               >
-                <div className="px-4 py-2.5 bg-gradient-to-r from-[#ECFDF5] via-[#F4FEF8] to-[#FFFBEB] dark:from-emerald-950/60 dark:to-slate-900 border-b border-[#D1FAE5] dark:border-slate-800 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <EliteTrainerEmblem className="w-4.5 h-4.5 shrink-0" />
-                    <span className="text-[11px] font-extrabold text-[#047857] dark:text-emerald-300 uppercase tracking-wider truncate">
-                      Elite Team Trainer
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold">
-                    {topOverall?.id === eliteTrainer.id ? (
-                      <span className="text-[#B45309] dark:text-amber-300 whitespace-nowrap">
-                        ★ #1 Overall
-                      </span>
-                    ) : (
-                      <span className="text-[#047857]/85 dark:text-emerald-300 whitespace-nowrap">
-                        Profile
-                      </span>
-                    )}
-                    <ChevronRight
-                      size={13}
-                      className="text-[#047857]/70 group-hover:translate-x-0.5 transition-transform"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-3.5 sm:p-4 flex items-center gap-3.5">
-                  <div className="relative shrink-0">
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full p-[2px] bg-gradient-to-br from-[#F59E0B] via-[#34D399] to-[#047857] shadow-xs">
-                      <div className="w-full h-full rounded-full overflow-hidden bg-white ring-[1.5px] ring-white dark:ring-slate-900">
+                <div className="w-full rounded-[14px] px-3.5 py-2.5 sm:px-4 sm:py-3 bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#0D9488] text-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full p-[2px] bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#D97706] shrink-0 shadow-xs">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-white">
                         <CartoonAvatar src={findAvatar(eliteTrainer.name)} name={eliteTrainer.name} />
                       </div>
                     </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <EliteTrainerEmblem className="w-4 h-4 shrink-0" />
+                        <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-amber-200 truncate">
+                          Elite Team Trainer
+                          {topOverall?.id === eliteTrainer.id ? ' · #1' : ''}
+                        </span>
+                      </div>
+                      <div className="text-sm sm:text-[15px] font-extrabold text-white truncate leading-snug mt-0.5">
+                        {formatMemberName(eliteTrainer.name, 'trainer')}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-slate-100 truncate">
-                      {formatMemberName(eliteTrainer.name, 'trainer')}
-                    </div>
-
-                    <div className="mt-2 grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0]/80 dark:border-slate-800 rounded-xl py-1.5 px-1">
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Total
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#047857] dark:text-emerald-300">
-                          {eliteTrainer.score || 0}
-                        </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right leading-snug">
+                      <div className="text-sm sm:text-[15px] font-extrabold font-mono tabular-nums text-white">
+                        {eliteTrainer.score || 0} Total
                       </div>
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Today
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#B45309] dark:text-amber-300">
-                          +{eliteTrainer.result?.convert || 0}
-                        </span>
-                      </div>
-                      <div className="text-center px-1">
-                        <span className="block text-[10px] font-semibold text-[#64748B] dark:text-slate-400">
-                          Leads
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-[#0F172A] dark:text-slate-200">
-                          {eliteTrainer.result?.submitted
-                            ? (eliteTrainer.result.lead || 0) + (eliteTrainer.result.personalLead || 0)
-                            : eliteTrainer.leads ?? 0}
-                        </span>
+                      <div className="text-[10px] sm:text-[11px] font-semibold font-mono tabular-nums text-emerald-100/95">
+                        +{eliteTrainer.result?.convert || 0} Today ·{' '}
+                        {eliteTrainer.result?.submitted
+                          ? (eliteTrainer.result.lead || 0) + (eliteTrainer.result.personalLead || 0)
+                          : eliteTrainer.leads ?? 0}{' '}
+                        Leads
                       </div>
                     </div>
+                    <ChevronRight
+                      size={16}
+                      className="text-amber-200/90 group-hover:translate-x-0.5 transition-transform shrink-0"
+                    />
                   </div>
                 </div>
               </button>

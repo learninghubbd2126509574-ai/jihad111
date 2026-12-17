@@ -8,6 +8,43 @@ export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [
+      {
+        name: 'clean-dev-pwa-sw',
+        apply: 'serve',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath === '/@vite-plugin-pwa/pwa-entry-point-loaded') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store');
+              res.end('export default function registerDevSW() {}\n');
+              return;
+            }
+            if (urlPath === '/dev-sw.js') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store');
+              res.end(
+                [
+                  "self.addEventListener('install', () => self.skipWaiting());",
+                  "self.addEventListener('activate', (event) => {",
+                  '  event.waitUntil((async () => {',
+                  '    try {',
+                  '      const keys = await caches.keys();',
+                  '      await Promise.all(keys.map((k) => caches.delete(k)));',
+                  '    } catch {}',
+                  '    await self.registration.unregister();',
+                  '  })());',
+                  '});',
+                ].join('\n'),
+              );
+              return;
+            }
+            next();
+          });
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({
