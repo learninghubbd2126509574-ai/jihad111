@@ -14,6 +14,7 @@ import {
   Calendar,
   Globe,
   Shield,
+  ShieldCheck,
   Fingerprint,
   Download,
 } from 'lucide-react';
@@ -238,6 +239,13 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <ChevronRight size={16} className="text-[#94A3B8] shrink-0" />
             </button>
           ))}
+
+          <div className="w-full flex items-center gap-3 p-3 rounded-2xl bg-white border border-[#E5E7EB]">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF5FF] text-[#0B4F9C] flex items-center justify-center shrink-0">
+              <ShieldCheck size={17} strokeWidth={1.75} />
+            </div>
+            <span className="text-sm font-bold text-[#0F172A] truncate">Privacy Policy</span>
+          </div>
 
           <div className="pt-3 mt-2 border-t border-[#E5E7EB] space-y-2">
             <div className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider px-1">
