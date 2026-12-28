@@ -148,9 +148,11 @@ export function resolveTLConvertData(
     }
   }
 
+  // leaderRanking.score already includes today's submitted convert (added by submitResult),
+  // so adding resultConvert again double-counted today's submits for STLs.
   const finalConvert =
     rankingScore !== null
-      ? rankingScore + (submitted && resultConvert ? resultConvert : 0)
+      ? rankingScore
       : resultConvert !== null
         ? resultConvert
         : 0;

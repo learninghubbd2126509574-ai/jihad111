@@ -236,13 +236,33 @@ export async function getDocs<T = any>(
     : [];
 
   try {
-    let sbQuery = supabase
-      .from('collections_data')
-      .select('id, data, created_at, updated_at')
-      .eq('collection', colRef.collection);
+    const whereConstraints = constraints.filter((c) => c.type === 'where' && c.field && c.op);
+    const orderByConstraints = constraints.filter((c) => c.type === 'orderBy' && c.field);
+    const limitConstraint = constraints.find((c) => c.type === 'limit' && c.limitCount);
+    const maxRows =
+      limitConstraint?.limitCount && limitConstraint.limitCount > 0
+        ? limitConstraint.limitCount
+        : Infinity;
+    const hasIdOrder = orderByConstraints.some((c) => c.field === 'id');
+    const PAGE_SIZE = 1000;
+    const MAX_PAGES = 50;
 
-    for (const c of constraints) {
-      if (c.type === 'where' && c.field && c.op) {
+    const allRows: Array<{ id: string; data: any; created_at?: string; updated_at?: string }> = [];
+    const seenIds = new Set<string>();
+    let offset = 0;
+    let firstPageError: any = null;
+
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const remaining = Number.isFinite(maxRows) ? maxRows - allRows.length : PAGE_SIZE;
+      const fetchCount = Math.min(PAGE_SIZE, remaining);
+      if (fetchCount <= 0) break;
+
+      let sbQuery = supabase
+        .from('collections_data')
+        .select('id, data, created_at, updated_at')
+        .eq('collection', colRef.collection);
+
+      for (const c of whereConstraints) {
         if (c.op === '==' || c.op === '=') {
           sbQuery = sbQuery.eq(`data->>${c.field}`, String(c.value));
         } else if (c.op === '>=') {
@@ -254,7 +274,9 @@ export async function getDocs<T = any>(
         } else if (c.op === '<') {
           sbQuery = sbQuery.lt(`data->>${c.field}`, String(c.value));
         }
-      } else if (c.type === 'orderBy' && c.field) {
+      }
+
+      for (const c of orderByConstraints) {
         if (c.field === 'createdAt' || c.field === 'created_at') {
           sbQuery = sbQuery.order('created_at', { ascending: c.direction === 'asc' });
         } else if (c.field === 'updatedAt' || c.field === 'updated_at') {
@@ -262,14 +284,35 @@ export async function getDocs<T = any>(
         } else {
           sbQuery = sbQuery.order(`data->>${c.field}`, { ascending: c.direction === 'asc' });
         }
-      } else if (c.type === 'limit' && c.limitCount) {
-        sbQuery = sbQuery.limit(c.limitCount);
       }
+
+      // Deterministic tie-breaker so pagination never skips or duplicates rows
+      if (!hasIdOrder) {
+        sbQuery = sbQuery.order('id', { ascending: true });
+      }
+
+      sbQuery = sbQuery.range(offset, offset + fetchCount - 1);
+
+      const { data, error } = await sbQuery;
+
+      if (error) {
+        if (page === 0) firstPageError = error;
+        break;
+      }
+
+      const batch = data || [];
+      for (const row of batch) {
+        if (!seenIds.has(row.id)) {
+          seenIds.add(row.id);
+          allRows.push(row);
+        }
+      }
+
+      if (batch.length < fetchCount) break;
+      offset += batch.length;
     }
 
-    const { data, error } = await sbQuery;
-
-    if (error) {
+    if (firstPageError) {
       const localDocs = getLocalCollectionDocs<T>(colRef.collection);
       return {
         docs: localDocs,
@@ -279,24 +322,36 @@ export async function getDocs<T = any>(
       };
     }
 
-    // If this was a full collection fetch, sync the local key index so deleted/approved docs are cleared
-    if (constraints.length === 0) {
-      try {
-        const listKey = `unity_sb_keys_${colRef.collection}`;
-        const prevKeys: string[] = JSON.parse(localStorage.getItem(listKey) || '[]');
-        const nextIds = new Set((data || []).map((r) => r.id));
+    // Batch-sync localStorage cache & key index once instead of per row
+    try {
+      const listKey = `unity_sb_keys_${colRef.collection}`;
+      const prevKeys: string[] = JSON.parse(localStorage.getItem(listKey) || '[]');
+      const nextIdSet = new Set(allRows.map((r) => r.id));
+      let quotaExceeded = false;
+      for (const row of allRows) {
+        if (quotaExceeded) break;
+        try {
+          localStorage.setItem(`unity_sb_${colRef.collection}_${row.id}`, JSON.stringify(row.data));
+        } catch {
+          quotaExceeded = true;
+        }
+      }
+      if (constraints.length === 0) {
         prevKeys.forEach((k) => {
-          if (!nextIds.has(k)) {
+          if (!nextIdSet.has(k)) {
             localStorage.removeItem(`unity_sb_${colRef.collection}_${k}`);
           }
         });
-        localStorage.setItem(listKey, JSON.stringify(Array.from(nextIds)));
-      } catch {}
-    }
+        localStorage.setItem(listKey, JSON.stringify(Array.from(nextIdSet)));
+      } else {
+        const mergedKeys = new Set(prevKeys);
+        nextIdSet.forEach((id) => mergedKeys.add(id));
+        localStorage.setItem(listKey, JSON.stringify(Array.from(mergedKeys)));
+      }
+    } catch {}
 
-    const docs: DocumentSnapshot<T>[] = (data || []).map((row) => {
+    const docs: DocumentSnapshot<T>[] = allRows.map((row) => {
       const rowData = row.data as T;
-      setLocalDoc(colRef.collection, row.id, rowData);
       return {
         id: row.id,
         ref: {
