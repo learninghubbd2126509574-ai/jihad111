@@ -12,14 +12,8 @@ interface BottomNavProps {
   userName?: string;
 }
 
-interface NavColorTheme {
-  activeBg: string;
-  activeBar: string;
-  activeText: string;
-  inactiveIcon: string;
-  inactiveText: string;
-  hoverBg: string;
-}
+const ACTIVE_COLOR = 'text-[#0B4F9C] dark:text-[#60A5FA]';
+const INACTIVE_COLOR = 'text-[#64748B] dark:text-slate-400 group-hover:text-[#334155] dark:group-hover:text-slate-200';
 
 const HomeIcon: React.FC<{ filled?: boolean }> = ({ filled }) =>
   filled ? (
@@ -120,68 +114,6 @@ const ProfileIcon: React.FC<{ filled?: boolean }> = ({ filled }) =>
     </svg>
   );
 
-const UNIFORM_INACTIVE_ICON = 'text-[#64748B] dark:text-slate-400 group-hover:text-[#334155] dark:group-hover:text-slate-200';
-const UNIFORM_INACTIVE_TEXT = 'text-[#64748B] dark:text-slate-400 group-hover:text-[#334155] dark:group-hover:text-slate-200';
-
-const NAV_THEMES: Record<string, NavColorTheme> = {
-  home: {
-    activeBg: 'bg-[#EEF5FF] dark:bg-blue-950/60',
-    activeBar: 'bg-[#0B4F9C]',
-    activeText: 'text-[#0B4F9C] dark:text-[#60A5FA]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  submit: {
-    activeBg: 'bg-[#E0F2FE] dark:bg-sky-950/50',
-    activeBar: 'bg-[#0284C7]',
-    activeText: 'text-[#0369A1] dark:text-[#38BDF8]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  withdraw: {
-    activeBg: 'bg-[#ECFDF5] dark:bg-emerald-950/50',
-    activeBar: 'bg-[#059669]',
-    activeText: 'text-[#047857] dark:text-[#34D399]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  sheet: {
-    activeBg: 'bg-[#EEF2FF] dark:bg-indigo-950/50',
-    activeBar: 'bg-[#4F46E5]',
-    activeText: 'text-[#4338CA] dark:text-[#818CF8]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  'all-links': {
-    activeBg: 'bg-[#FFFBEB] dark:bg-amber-950/50',
-    activeBar: 'bg-[#D97706]',
-    activeText: 'text-[#B45309] dark:text-[#FBBF24]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  attendance: {
-    activeBg: 'bg-[#F0FDFA] dark:bg-teal-950/50',
-    activeBar: 'bg-[#0D9488]',
-    activeText: 'text-[#0F766E] dark:text-[#2DD4BF]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-  profile: {
-    activeBg: 'bg-[#F5F3FF] dark:bg-violet-950/50',
-    activeBar: 'bg-[#7C3AED]',
-    activeText: 'text-[#6D28D9] dark:text-[#A78BFA]',
-    inactiveIcon: UNIFORM_INACTIVE_ICON,
-    inactiveText: UNIFORM_INACTIVE_TEXT,
-    hoverBg: 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60',
-  },
-};
-
 export const BottomNav: React.FC<BottomNavProps> = ({
   userTab,
   onSelectTab,
@@ -219,12 +151,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { kind: 'tab', id: 'profile', label: 'Profile', renderIcon: (f) => <ProfileIcon filled={f} /> },
   ];
 
-  const activeIndex = Math.max(
-    0,
-    navItems.findIndex((item) => item.id === activeId)
-  );
-  const activeTheme = NAV_THEMES[activeId] || NAV_THEMES.home;
-
   const handleLinkClick = (id: string) => {
     setClickedLinkId(id);
     window.setTimeout(() => {
@@ -239,50 +165,34 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     >
       <div className="max-w-2xl mx-auto px-1 sm:px-2">
         <div className="relative h-[54px] flex items-center">
-          {/* Sleek Soft-Tint Sliding Indicator */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-1 left-0 pointer-events-none transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{
-              width: `${100 / navItems.length}%`,
-              transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
-            }}
-          >
-            <div
-              className={`relative mx-0.5 sm:mx-1 h-full rounded-xl transition-colors duration-200 overflow-hidden ${activeTheme.activeBg}`}
-            >
-              <div
-                className={`absolute top-0 inset-x-3 h-[2.5px] rounded-b-full ${activeTheme.activeBar}`}
-              />
-            </div>
-          </div>
-
           {navItems.map((item) => {
             const isActive = activeId === item.id;
-            const theme = NAV_THEMES[item.id] || NAV_THEMES.home;
 
             const innerContent = (
               <>
                 <span
-                  className={`relative z-10 transition-transform duration-150 ${
+                  className={`transition-all duration-150 ${
                     isActive
-                      ? `scale-105 ${theme.activeText}`
-                      : `${theme.inactiveIcon} group-hover:scale-105`
+                      ? `scale-105 ${ACTIVE_COLOR}`
+                      : `${INACTIVE_COLOR} group-hover:scale-105`
                   }`}
                 >
                   {item.renderIcon(isActive)}
                 </span>
                 <span
-                  className={`relative z-10 text-[9px] sm:text-[10.5px] tracking-[-0.02em] sm:tracking-normal leading-none mt-1 whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
+                  className={`text-[9px] sm:text-[10.5px] tracking-[-0.02em] sm:tracking-normal leading-none mt-1 whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
                     isActive
-                      ? `font-bold ${theme.activeText}`
-                      : `font-medium ${theme.inactiveText}`
+                      ? `font-bold ${ACTIVE_COLOR}`
+                      : `font-medium ${INACTIVE_COLOR}`
                   }`}
                 >
                   {item.label}
                 </span>
               </>
             );
+
+            const itemClasses =
+              'group flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-transform duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4F9C]';
 
             if (item.kind === 'link') {
               return (
@@ -292,9 +202,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleLinkClick(item.id)}
-                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
-                    isActive ? '' : theme.hoverBg
-                  }`}
+                  className={itemClasses}
                 >
                   {innerContent}
                 </a>
@@ -310,9 +218,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     setClickedLinkId(null);
                     onOpenQuickLinks();
                   }}
-                  className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${
-                    isActive ? '' : theme.hoverBg
-                  }`}
+                  className={itemClasses}
                 >
                   {innerContent}
                 </button>
@@ -328,9 +234,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   onSelectTab(item.id);
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group relative z-10 flex flex-col items-center justify-center flex-1 min-w-0 h-[46px] px-0.5 rounded-xl transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                  isActive ? '' : theme.hoverBg
-                }`}
+                className={itemClasses}
               >
                 {innerContent}
               </button>
